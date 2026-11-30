@@ -25,7 +25,7 @@ The installer runs these steps and stops at the first failure.
 4. Downloads `usdbrl-darwin-arm64` for Apple Silicon, including under Rosetta, or `usdbrl-darwin-amd64` for Intel. It compares the SHA-256 with the pin in `install.sh` and checks the binary's format, architecture and version.
 5. Installs the Go binary at `~/Library/Application Support/usdbrl-swiftbar/bin/usdbrl` and the wrapper `usdbrl.<interval>.sh` in the SwiftBar plugin directory. It opens or refreshes SwiftBar.
 
-Releases with the native converter also install `Converter.app` in the same support directory. The installer checks the archive's pinned SHA-256 and the app's code signature. If the converter was open during an update, quit it and open it again from SwiftBar to load the new version.
+Releases with the native converter also install `USD-BRL Payments.app` in the same support directory. The installer checks the archive's pinned SHA-256 and the app's code signature. If the converter was open during an update, quit it and open it again from SwiftBar to load the new version.
 
 The plugin binary is not notarized. On Apple Silicon the Go linker signs it ad hoc. The installer downloads it with `curl`, which does not add the browser's quarantine attribute. The installer leaves macOS security settings and quarantine attributes alone. Only `--login-item` asks for Automation permission.
 
