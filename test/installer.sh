@@ -14,8 +14,24 @@ verify_swiftbar_refresh() (
   pgrep() { return 0; }
   open() { printf '%s\n' "$*"; }
 
-  [ -z "$(SWIFTBAR_PLUGIN_PATH=/configured/usdbrl.1m.sh start_swiftbar /configured)" ]
-  [ "$(SWIFTBAR_PLUGIN_PATH='' start_swiftbar /configured)" = '-g swiftbar://refreshallplugins' ]
+  unset USDBRL_PLUGIN_PATH SWIFTBAR_PLUGIN_PATH
+  [ "$(start_swiftbar /configured)" = '-g swiftbar://refreshallplugins' ]
+
+  local home="$work/refresh-home"
+  mkdir -p "$home/$CONFIG_PATH/bin"
+  render_wrapper "$VERSION" > "$home/usdbrl.1m.sh"
+  cat > "$home/$CONFIG_PATH/bin/usdbrl" <<'EOF'
+#!/bin/bash
+set -euo pipefail
+source "$installer"
+pgrep() { return 0; }
+open() { printf 'unexpected SwiftBar open: %s\n' "$*"; }
+start_swiftbar /configured
+EOF
+  chmod 700 "$home/$CONFIG_PATH/bin/usdbrl"
+  local output
+  output=$(HOME="$home" installer="$installer" bash "$home/usdbrl.1m.sh" --about)
+  [ -z "$output" ]
 )
 
 # shellcheck disable=SC2317
