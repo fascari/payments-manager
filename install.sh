@@ -230,14 +230,16 @@ add_login_item() {
 
 start_swiftbar() {
   local previous_dir=$1
+  if [ -n "${USDBRL_PLUGIN_PATH:-}" ] && pgrep -xq SwiftBar; then
+    # Updates launched from a plugin menu are followed by SwiftBar's own refresh.
+    return 0
+  fi
   if ! pgrep -xq SwiftBar; then
     log "Opening SwiftBar"
     open -a "$APP"
     return
   fi
   if [ -n "$previous_dir" ]; then
-    # The wrapper exports this even when SwiftBar omits its environment for menu actions.
-    [ -z "${USDBRL_PLUGIN_PATH:-}" ] || return 0
     open -g 'swiftbar://refreshallplugins'
     return
   fi

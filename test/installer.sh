@@ -13,9 +13,12 @@ verify_swiftbar_refresh() (
   source "$installer"
   pgrep() { return 0; }
   open() { printf '%s\n' "$*"; }
+  pkill() { printf 'pkill %s\n' "$*"; }
+  sleep() { :; }
 
   unset USDBRL_PLUGIN_PATH SWIFTBAR_PLUGIN_PATH
   [ "$(start_swiftbar /configured)" = '-g swiftbar://refreshallplugins' ]
+  [ -z "$(USDBRL_PLUGIN_PATH=/configured/usdbrl.1m.sh start_swiftbar '')" ]
 
   local home="$work/refresh-home"
   mkdir -p "$home/$CONFIG_PATH/bin"
