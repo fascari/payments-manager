@@ -8,6 +8,17 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 # shellcheck disable=SC2317
+verify_swiftbar_refresh() (
+  # shellcheck source=/dev/null
+  source "$installer"
+  pgrep() { return 0; }
+  open() { printf '%s\n' "$*"; }
+
+  [ -z "$(SWIFTBAR_PLUGIN_PATH=/configured/usdbrl.1m.sh start_swiftbar /configured)" ]
+  [ "$(SWIFTBAR_PLUGIN_PATH='' start_swiftbar /configured)" = '-g swiftbar://refreshallplugins' ]
+)
+
+# shellcheck disable=SC2317
 run_installer() (
   # shellcheck source=/dev/null
   source "$installer"
@@ -153,6 +164,7 @@ verify_arch() {
   printf 'ok   local binary and default plugin directory (%s)\n' "$target"
 }
 
+verify_swiftbar_refresh
 if [ "$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" = 1 ]; then
   verify_arch arm64
 else

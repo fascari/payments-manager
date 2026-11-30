@@ -236,6 +236,8 @@ start_swiftbar() {
     return
   fi
   if [ -n "$previous_dir" ]; then
+    # Menu actions run inside SwiftBar, which can refresh after the action exits.
+    [ -z "${SWIFTBAR_PLUGIN_PATH:-}" ] || return 0
     open -g 'swiftbar://refreshallplugins'
     return
   fi

@@ -26,4 +26,4 @@ Refresh interval
 Language
 --English | bash="/tmp/SwiftBar Plugins/usdbrl.5m.sh" param1=--set-lang param2=en terminal=false refresh=true checked=true
 --Português | bash="/tmp/SwiftBar Plugins/usdbrl.5m.sh" param1=--set-lang param2=pt terminal=false refresh=true
-About | bash="/tmp/SwiftBar Plugins/usdbrl.5m.sh" param1=--about sfimage=info.circle terminal=false
+About | bash="/tmp/SwiftBar Plugins/usdbrl.5m.sh" param1=--about sfimage=info.circle terminal=false refresh=true
