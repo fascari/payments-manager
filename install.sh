@@ -199,9 +199,13 @@ restore_wrappers() {
 
 replace_with_converter() {
   local staged=$1 staged_wrapper=$2 wrapper=$3
-  local app="$CONFIG_DIR/Converter.app" backup="$CONVERTER_STAGE/previous"
-  if [ -e "$app" ] || [ -L "$app" ]; then
-    mv "$app" "$backup" || die "could not back up the converter"
+  local app="$CONFIG_DIR/USD-BRL Payments.app" backup="$CONVERTER_STAGE/previous"
+  local previous="$app"
+  if [ ! -e "$app" ] && [ ! -L "$app" ]; then
+    previous="$CONFIG_DIR/Converter.app"
+  fi
+  if [ -e "$previous" ] || [ -L "$previous" ]; then
+    mv "$previous" "$backup" || die "could not back up the converter"
   fi
   if mv "$CONVERTER_STAGE/Converter.app" "$app"; then
     if (replace_plugin "$staged" "$staged_wrapper" "$wrapper"); then
@@ -211,7 +215,7 @@ replace_with_converter() {
     mv "$app" "$CONVERTER_STAGE/Converter.app" || die "could not move the new converter out of the way"
   fi
   if [ -e "$backup" ] || [ -L "$backup" ]; then
-    mv "$backup" "$app" || die "could not restore the converter from $backup"
+    mv "$backup" "$previous" || die "could not restore the converter from $backup"
   fi
   die "could not install converter and plugin"
 }

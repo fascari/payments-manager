@@ -63,6 +63,7 @@ private struct Session: Decodable {
 final class ConverterModel: ObservableObject {
     @Published var payments: [Payment] = []
     @Published var simulation = ""
+    @Published var manualVET = ""
     @Published var keypad: KeypadTarget?
     @Published private(set) var busy = false
     @Published private(set) var error: String?

@@ -12,8 +12,10 @@ import (
 	"github.com/fascari/swiftbar-usdbrl/pkg/jsonfile"
 )
 
+const converterAppName = "USD-BRL Payments.app"
+
 func (a Plugin) openConverter(ctx context.Context, sourceID string) error {
-	app := filepath.Join(a.ConfigDir, "Converter.app")
+	app := filepath.Join(a.ConfigDir, converterAppName)
 	if _, err := os.Stat(app); err != nil {
 		return err
 	}

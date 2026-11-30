@@ -49,6 +49,7 @@ struct ConverterView: View {
                 heading
                 summary
                 paymentEditor
+                manualVETEditor
                 simulationEditor
                 if let error = draft.error {
                     Text(errorMessage(error)).font(.footnote).foregroundColor(.orange)
@@ -258,6 +259,39 @@ struct ConverterView: View {
             .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
             .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.quaternary) }
         }
+    }
+
+    private var manualVETEditor: some View {
+        let rate = manualRate(draft.manualVET)
+        let amounts = draft.payments.compactMap { draft.amount($0.amount) }
+        let result = rate.flatMap { amounts.count == draft.payments.count ? simulationTotal(amounts, rate: $0) : nil }
+        return VStack(alignment: .leading, spacing: 9) {
+            Text(draft.text("Simular com VET da Higlobe", "Simulate with Higlobe VET")).font(.title3.bold())
+            HStack(spacing: 12) {
+                TextField(draft.text("Ex.: 5,5225", "e.g. 5.5225"), text: $draft.manualVET)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 135)
+                    .accessibilityLabel(draft.text("VET manual", "Manual VET"))
+                Button(draft.text("Limpar", "Clear")) { draft.manualVET = "" }
+                    .disabled(draft.manualVET.isEmpty)
+                Spacer()
+                Text(draft.text("Total simulado", "Simulated total") + ":")
+                    .foregroundStyle(.secondary)
+                Text(result.map(money) ?? "—")
+                    .font(.title3.weight(.semibold).monospacedDigit())
+            }
+            if !draft.manualVET.isEmpty && rate == nil {
+                Text(draft.text("Informe uma VET positiva válida.", "Enter a valid positive VET."))
+                    .foregroundStyle(.orange)
+            }
+            Text(draft.text("A VET é temporária e não altera a cotação ou a barra do SwiftBar.",
+                            "The VET is temporary and does not change the rate or the SwiftBar menu bar."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(15)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.quaternary) }
     }
 
     private func columnTitle(_ title: String) -> Text {

@@ -110,9 +110,15 @@ verify_arch() {
   run_installer
   cmp "$config/bin/usdbrl" "$assets/usdbrl-darwin-$target"
   if [ -f "$assets/converter.zip" ]; then
-    codesign --verify --deep --strict "$config/Converter.app"
+    local converter="$config/USD-BRL Payments.app" legacy="$config/Converter.app"
+    codesign --verify --deep --strict "$converter"
+    mv "$converter" "$legacy"
     fail_wrapper=1 reject_install 'could not install plugin wrapper'
-    codesign --verify --deep --strict "$config/Converter.app"
+    codesign --verify --deep --strict "$legacy"
+    [ ! -e "$converter" ]
+    run_installer
+    codesign --verify --deep --strict "$converter"
+    [ ! -e "$legacy" ]
   fi
   [ "$(stat -f %Lp "$wrapper")" = 700 ]
   [ "$(stat -f %Lp "$config/bin/usdbrl")" = 700 ]

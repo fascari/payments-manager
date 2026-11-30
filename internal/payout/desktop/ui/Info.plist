@@ -9,7 +9,9 @@
     <key>CFBundleIdentifier</key>
     <string>dev.felipeascari.usdbrl.converter</string>
     <key>CFBundleName</key>
-    <string>Payment Converter</string>
+    <string>USD-BRL Payments</string>
+    <key>CFBundleDisplayName</key>
+    <string>USD-BRL Payments</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleVersion</key>
