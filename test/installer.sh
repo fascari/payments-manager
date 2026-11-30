@@ -11,7 +11,7 @@ trap 'rm -rf "$work"' EXIT
 verify_swiftbar_refresh() (
   # shellcheck source=/dev/null
   source "$installer"
-  pgrep() { return 0; }
+  pgrep() { [ "${SWIFTBAR_RUNNING:-1}" = 1 ]; }
   open() { printf '%s\n' "$*"; }
   pkill() { printf 'pkill %s\n' "$*"; }
   sleep() { :; }
@@ -19,6 +19,7 @@ verify_swiftbar_refresh() (
   unset USDBRL_PLUGIN_PATH SWIFTBAR_PLUGIN_PATH
   [ "$(start_swiftbar /configured)" = '-g swiftbar://refreshallplugins' ]
   [ -z "$(USDBRL_PLUGIN_PATH=/configured/usdbrl.1m.sh start_swiftbar '')" ]
+  [ -z "$(SWIFTBAR_RUNNING=0 USDBRL_PLUGIN_PATH=/configured/usdbrl.1m.sh start_swiftbar '')" ]
 
   local home="$work/refresh-home"
   mkdir -p "$home/$CONFIG_PATH/bin"

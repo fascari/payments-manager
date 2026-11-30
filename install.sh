@@ -230,8 +230,8 @@ add_login_item() {
 
 start_swiftbar() {
   local previous_dir=$1
-  if [ -n "${USDBRL_PLUGIN_PATH:-}" ] && pgrep -xq SwiftBar; then
-    # Updates launched from a plugin menu are followed by SwiftBar's own refresh.
+  if [ -n "${USDBRL_PLUGIN_PATH:-}" ]; then
+    # SwiftBar refreshes the menu after this plugin action exits.
     return 0
   fi
   if ! pgrep -xq SwiftBar; then
