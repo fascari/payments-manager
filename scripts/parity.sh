@@ -25,6 +25,7 @@ normalize() {
     { skip = 0; print }
   ' |
   sed -E \
+    -e '/^(Current rate|Cotação atual): /s/ \| color=#24292f,#f0f3f6 size=14$//' \
     -e 's/ \| sfimage=arrow.clockwise refresh=true/ | refresh=true/' \
     -e 's/ \| sfimage=bell$//' \
     -e '/^(Checked at |Consultado às ).*/s/[0-9]{2}:[0-9]{2}:[0-9]{2}/<TIME>/' \

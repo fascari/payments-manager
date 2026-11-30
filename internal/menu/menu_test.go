@@ -75,8 +75,8 @@ func TestRender_ShouldKeepHiglobeSubmenu(t *testing.T) {
 	require.Contains(t, got, "--Higlobe · USDC/BRL")
 	require.NotContains(t, got, "Provedores")
 	require.Contains(t, got, "\nHiglobe | image=")
-	require.Contains(t, got, "--Abrir conversor…")
-	require.Contains(t, got, "--Abrir site | href=https://higlobe.com\n")
+	require.Contains(t, got, "--USD-BRL Payments")
+	require.Contains(t, got, "--Site | href=https://higlobe.com\n")
 	require.Contains(t, got, "---\n--Total mensal estimado: R$ 8.278,41\n")
 	require.Contains(t, got, "param1=--open-converter param2=higlobe")
 	require.Contains(t, got, "param1=--open-converter param2=higlobe sfimage=calculator")
@@ -89,7 +89,7 @@ func TestRender_ShouldKeepHiglobeSubmenu(t *testing.T) {
 
 func TestRender_ShouldGroupUSDMarketDetailsInHiglobeMode(t *testing.T) {
 	now := time.Date(2026, 11, 27, 16, 17, 0, 0, time.UTC)
-	got := Render(View{
+	view := View{
 		Quote: new(quote.Quote{
 			Source:    quote.Yahoo,
 			Price:     5.55,
@@ -106,10 +106,12 @@ func TestRender_ShouldGroupUSDMarketDetailsInHiglobeMode(t *testing.T) {
 			Display:  testHiglobeID,
 			Rate:     "5.6",
 		}},
-	})
+	}
+	got := Render(view)
 
+	require.Contains(t, got, "R$ 5.6000/USDC · USD/BRL ▼ 1.65% |")
 	require.Contains(t, got, "\nMarket quote · USD/BRL | sfimage=chart.line.uptrend.xyaxis\n")
-	require.Contains(t, got, "Market quote · USD/BRL | sfimage=chart.line.uptrend.xyaxis")
+	require.Contains(t, got, "\n--Current rate: R$ 5.55000 | color=#24292f,#f0f3f6 size=14\n")
 	require.Contains(t, got, "\n--Daily change: ▼ 1.65%")
 	require.Contains(t, got, "\n--Day high: R$ 5.65\n--Day low: R$ 5.45\n-----\n")
 	require.Contains(t, got, "\n--Source: Yahoo Finance |")
@@ -117,6 +119,13 @@ func TestRender_ShouldGroupUSDMarketDetailsInHiglobeMode(t *testing.T) {
 	require.NotContains(t, got, "\nAlerts\n")
 	require.Contains(t, got, "\n---\nRefresh now | sfimage=arrow.clockwise refresh=true")
 	require.Contains(t, got, "\nRefresh interval\n")
+
+	view.Now = now.Add(time.Hour)
+	require.Contains(t, Render(view), "R$ 5.6000/USDC\n")
+
+	view.Now = now
+	view.Reason = "no connection"
+	require.Contains(t, Render(view), "R$ 5.6000/USDC\n")
 }
 
 func requireGolden(t *testing.T, name, got string) {

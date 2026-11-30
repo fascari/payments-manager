@@ -35,7 +35,7 @@
   "request_invalid": "invalid response (HTTP %d)",
   "just_now": "just now",
   "ago": "%s ago",
-  "conversion_open": "Open converter…",
+  "conversion_open": "USD-BRL Payments",
   "display": "Show in menu bar",
   "market_quote": "Market quote · USD/BRL",
   "display_usd": "USD/BRL rate",
@@ -48,5 +48,5 @@
   "conversion_checked": "Rate checked at %s",
   "conversion_stale": "Rate is out of date",
   "conversion_invalid_amount": "Enter a positive amount in %s with up to two decimal places.",
-  "conversion_link": "Open website"
+  "conversion_link": "Website"
 }

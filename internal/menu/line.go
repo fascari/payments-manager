@@ -11,6 +11,7 @@ const (
 	upColor   = "color=#1a7f37,#3fb950"
 	downColor = "color=#cf222e,#ff7b72"
 	warnColor = "color=#bc4c00,#ffa657"
+	rateColor = "color=#24292f,#f0f3f6"
 )
 
 type output struct {

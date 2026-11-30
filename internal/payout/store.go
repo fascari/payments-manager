@@ -3,7 +3,6 @@ package payout
 import (
 	"context"
 	"path/filepath"
-	"strconv"
 	"time"
 
 	"github.com/fascari/swiftbar-usdbrl/pkg/filelock"
@@ -26,28 +25,15 @@ type (
 		Fetch func(context.Context) (string, error)
 	}
 	CachedRate struct {
-		Rate         string    `json:"rate"`
-		PreviousRate string    `json:"previous_rate,omitempty"`
-		Checked      time.Time `json:"checked"`
-		Failed       bool      `json:"failed"`
-		Attempted    time.Time `json:"attempted"`
+		Rate      string    `json:"rate"`
+		Checked   time.Time `json:"checked"`
+		Failed    bool      `json:"failed"`
+		Attempted time.Time `json:"attempted"`
 	}
 )
 
 func (c CachedRate) Stale(now time.Time) bool {
 	return c.Failed || (!c.Checked.IsZero() && now.Sub(c.Checked) >= time.Hour)
-}
-
-func (c CachedRate) ChangePercent() *float64 {
-	if !rateFormat.MatchString(c.PreviousRate) || !rateFormat.MatchString(c.Rate) {
-		return nil
-	}
-	previous, _ := strconv.ParseFloat(c.PreviousRate, 64)
-	current, _ := strconv.ParseFloat(c.Rate, 64)
-	if previous == 0 || current == 0 {
-		return nil
-	}
-	return new((current - previous) / previous * 100)
 }
 
 func (s Store) ReadRate() CachedRate {
@@ -100,10 +86,9 @@ func (s Service) refreshRate(ctx context.Context, minimumAge time.Duration) Cach
 		return s.Store.saveRate(path, cache)
 	}
 	return s.Store.saveRate(path, CachedRate{
-		Rate:         rate,
-		PreviousRate: cache.Rate,
-		Checked:      attempted,
-		Attempted:    attempted,
+		Rate:      rate,
+		Checked:   attempted,
+		Attempted: attempted,
 	})
 }
 

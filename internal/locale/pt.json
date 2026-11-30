@@ -35,7 +35,7 @@
   "request_invalid": "resposta inválida (HTTP %d)",
   "just_now": "há instantes",
   "ago": "há %s",
-  "conversion_open": "Abrir conversor…",
+  "conversion_open": "USD-BRL Payments",
   "display": "Exibir na barra",
   "market_quote": "Cotação de mercado · USD/BRL",
   "display_usd": "Cotação USD/BRL",
@@ -48,5 +48,5 @@
   "conversion_checked": "Cotação consultada em %s",
   "conversion_stale": "Cotação desatualizada",
   "conversion_invalid_amount": "Use um valor positivo em %s com até duas casas decimais.",
-  "conversion_link": "Abrir site"
+  "conversion_link": "Site"
 }

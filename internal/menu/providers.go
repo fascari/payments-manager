@@ -20,7 +20,6 @@ type ProviderView struct {
 	Provider  provider.Details
 	Display   Display
 	Rate      string
-	ChangePct *float64
 	Checked   time.Time
 	Attempted time.Time
 	Stale     bool
@@ -52,10 +51,10 @@ func (r renderer) conversionBar() (string, string, bool) {
 		}
 	}
 	var color string
-	if v.ChangePct != nil {
-		change := r.s.Number(math.Abs(*v.ChangePct))
-		arrow, changeColor := r.changeIndicator(*v.ChangePct, change)
-		text += fmt.Sprintf(" %s %s%%", arrow, change)
+	if quote := r.v.Quote; quote != nil && r.v.Reason == "" && r.v.Now.Sub(quote.Time) <= staleAfter {
+		change := r.s.Number(math.Abs(quote.ChangePct))
+		arrow, changeColor := r.changeIndicator(quote.ChangePct, change)
+		text += fmt.Sprintf(" · USD/BRL %s %s%%", arrow, change)
 		color = changeColor
 	}
 	if v.Stale {

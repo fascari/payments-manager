@@ -20,7 +20,7 @@ const (
 	testProviderID   = "sample"
 )
 
-func TestPlugin_ShouldCompareProviderRateWithLastSuccessfulCheck(t *testing.T) {
+func TestPlugin_ShouldOmitChangeWithoutMarketQuote(t *testing.T) {
 	var rate string
 	source := provider.Source{
 		Details: provider.Details{ID: testHiglobeID, Currency: testCurrencyUSDC},
@@ -36,22 +36,30 @@ func TestPlugin_ShouldCompareProviderRateWithLastSuccessfulCheck(t *testing.T) {
 	plugin.Handle(t.Context(), SetDisplay, testHiglobeID)
 	service := plugin.service(source)
 
-	for _, step := range []struct {
-		rate       string
-		wantPrefix string
+	steps := []struct {
+		rate string
+		want string
 	}{
-		{rate: "5", wantPrefix: "R$ 5.0000/USDC"},
-		{rate: "5.5", wantPrefix: "R$ 5.5000/USDC ▲ 10.00%"},
-		{rate: "", wantPrefix: "R$ 5.5000/USDC ▲ 10.00% ⚠"},
-		{rate: "4.95", wantPrefix: "R$ 4.9500/USDC ▼ 10.00%"},
-		{rate: "4.95", wantPrefix: "R$ 4.9500/USDC • 0.00%"},
-	} {
+		{
+			rate: "5",
+			want: "R$ 5.0000/USDC",
+		},
+		{
+			rate: "5.5",
+			want: "R$ 5.5000/USDC",
+		},
+		{
+			rate: "",
+			want: "R$ 5.5000/USDC ⚠",
+		},
+	}
+	for _, step := range steps {
 		rate = step.rate
 		service.RefreshRate(t.Context())
 		rendered := Render(View{Language: locale.English, Providers: plugin.Views()})
 		bar, _, _ := strings.Cut(rendered, "\n")
 		label, _, _ := strings.Cut(bar, " | ")
-		require.Equal(t, step.wantPrefix, label)
+		require.Equal(t, step.want, label)
 	}
 }
 

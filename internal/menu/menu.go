@@ -73,7 +73,7 @@ func (r renderer) quote(q quote.Quote) {
 	if converting {
 		price = r.s.Decimal(strconv.FormatFloat(q.Price, 'f', 5, 64))
 	}
-	r.out.linef("%s: R$ %s", label, price)
+	r.out.line(fmt.Sprintf("%s: R$ %s", label, price), rateColor, "size=14")
 	r.out.line(fmt.Sprintf("%s: %s %s%%", r.s.Text("change"), arrow, change), color)
 	r.out.linef("%s: R$ %s", r.s.Text("high"), r.s.Number(q.High))
 	r.out.linef("%s: R$ %s", r.s.Text("low"), r.s.Number(q.Low))

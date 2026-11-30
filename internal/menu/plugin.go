@@ -90,8 +90,7 @@ func (a Plugin) view(source provider.Source, display Display) ProviderView {
 		Display:  display, Rate: cache.Rate, Checked: cache.Checked,
 		Attempted: cache.Attempted, Stale: cache.Stale(a.Now()), Failed: cache.Failed,
 		Total: total, HasTotal: cache.Rate != "" && len(list.Entries) > 0 && err == nil,
-		Payments:  len(list.Entries),
-		ChangePct: cache.ChangePercent(),
+		Payments: len(list.Entries),
 	}
 	return view
 }
