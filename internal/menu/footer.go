@@ -35,6 +35,8 @@ func (r renderer) footer() {
 	}
 	r.intervals()
 	r.languages()
+	about := command(r.v.Plugin, About)
+	r.out.line(r.s.Text("about"), append(about, "sfimage=info.circle", "terminal=false")...)
 }
 
 func (r renderer) alerts() {

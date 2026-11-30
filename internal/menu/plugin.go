@@ -12,7 +12,10 @@ import (
 	"github.com/fascari/swiftbar-usdbrl/pkg/atomicfile"
 )
 
-const displayFile = "display"
+const (
+	displayFile = "display"
+	totalFile   = "total-visibility"
+)
 
 type (
 	Plugin struct {
@@ -83,19 +86,32 @@ func (a Plugin) providerByID(id string) provider.Source {
 func (a Plugin) view(source provider.Source, display Display) ProviderView {
 	store := a.service(source).Store
 	cache := store.ReadRate()
+	raw, _ := os.ReadFile(filepath.Join(a.ConfigDir, totalFile))
+	showTotal := string(raw) == string(TotalShown)
+	view := ProviderView{
+		Provider: source.Details, Display: display, Rate: cache.Rate, Checked: cache.Checked,
+		Attempted: cache.Attempted, Stale: cache.Stale(a.Now()), Failed: cache.Failed,
+		ShowTotal: showTotal,
+	}
+	if !showTotal {
+		return view
+	}
 	list, _ := store.ReadPayments()
 	total, err := payout.EstimateTotal(list.Entries, cache.Rate)
-	view := ProviderView{
-		Provider: source.Details,
-		Display:  display, Rate: cache.Rate, Checked: cache.Checked,
-		Attempted: cache.Attempted, Stale: cache.Stale(a.Now()), Failed: cache.Failed,
-		Total: total, HasTotal: cache.Rate != "" && len(list.Entries) > 0 && err == nil,
-		Payments: len(list.Entries),
-	}
+	view.Total = total
+	view.HasTotal = cache.Rate != "" && len(list.Entries) > 0 && err == nil
+	view.Payments = len(list.Entries)
 	return view
 }
 
 func (a Plugin) Handle(ctx context.Context, action Action, id string) {
+	if action == SetTotal {
+		switch TotalVisibility(id) {
+		case TotalShown, TotalHidden:
+			_ = atomicfile.Write(filepath.Join(a.ConfigDir, totalFile), id)
+		}
+		return
+	}
 	if action == SetDisplay {
 		a.setDisplay(Display(id))
 		return

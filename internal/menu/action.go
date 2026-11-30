@@ -9,11 +9,17 @@ const (
 
 	OpenConverter Action = "--open-converter"
 	SetDisplay    Action = "--set-display"
+	SetTotal      Action = "--set-total-visibility"
+	About         Action = "--about"
 
 	DisplayUSD Display = "usd"
+
+	TotalShown  TotalVisibility = "show"
+	TotalHidden TotalVisibility = "hide"
 )
 
 type (
-	Action  string
-	Display string
+	Action          string
+	Display         string
+	TotalVisibility string
 )

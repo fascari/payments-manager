@@ -93,6 +93,7 @@ func (r renderer) bar(label, color string) bool {
 	if converted, style, active := r.conversionBar(); active {
 		r.out.line(converted, style)
 		r.out.separator()
+		r.totalVisibility(r.selectedProvider().ShowTotal)
 		r.out.line(r.s.Text("market_quote"), "sfimage=chart.line.uptrend.xyaxis")
 		r.out.prefix = "--"
 		return true

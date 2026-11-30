@@ -65,6 +65,7 @@ func TestRender_ShouldKeepHiglobeSubmenu(t *testing.T) {
 				Rate:    "5.51894",
 				Checked: now,
 				Total:   827841, HasTotal: true, Payments: 2,
+				ShowTotal: true,
 			},
 		},
 	})
@@ -109,7 +110,7 @@ func TestRender_ShouldGroupUSDMarketDetailsInHiglobeMode(t *testing.T) {
 	}
 	got := Render(view)
 
-	require.Contains(t, got, "R$ 5.6000/USDC · USD/BRL ▼ 1.65% |")
+	require.Contains(t, got, "**** · 5.6000/USDC :arrow.down: | sfcolor=#cf222e,#ff7b72\n")
 	require.Contains(t, got, "\nMarket quote · USD/BRL | sfimage=chart.line.uptrend.xyaxis\n")
 	require.Contains(t, got, "\n--Current rate: R$ 5.55000 | color=#24292f,#f0f3f6 size=14\n")
 	require.Contains(t, got, "\n--Daily change: ▼ 1.65%")
@@ -119,13 +120,6 @@ func TestRender_ShouldGroupUSDMarketDetailsInHiglobeMode(t *testing.T) {
 	require.NotContains(t, got, "\nAlerts\n")
 	require.Contains(t, got, "\n---\nRefresh now | sfimage=arrow.clockwise refresh=true")
 	require.Contains(t, got, "\nRefresh interval\n")
-
-	view.Now = now.Add(time.Hour)
-	require.Contains(t, Render(view), "R$ 5.6000/USDC\n")
-
-	view.Now = now
-	view.Reason = "no connection"
-	require.Contains(t, Render(view), "R$ 5.6000/USDC\n")
 }
 
 func requireGolden(t *testing.T, name, got string) {

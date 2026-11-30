@@ -131,10 +131,8 @@ verify_arch() {
     build=$(shasum -a 256 "$assets/usdbrl-darwin-$target" | awk '{ print substr($1, 1, 12) }')
   fi
   grep -qxF "# <xbar.version>$expected_version (build $build)</xbar.version>" "$wrapper"
-  if grep -qxF '# <swiftbar.hideAbout>true</swiftbar.hideAbout>' "$wrapper"; then
-    printf 'FAIL About is hidden\n' >&2
-    return 1
-  fi
+  grep -qxF '# <swiftbar.hideAbout>true</swiftbar.hideAbout>' "$wrapper"
+  grep -qxF "export USDBRL_DISPLAY_VERSION=\"$expected_version (build $build)\"" "$wrapper"
   "$wrapper" --set-lang pt
   [ "$(cat "$config/lang")" = pt ]
   "$wrapper" --set-interval 15m

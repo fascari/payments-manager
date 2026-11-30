@@ -42,15 +42,15 @@ func TestPlugin_ShouldOmitChangeWithoutMarketQuote(t *testing.T) {
 	}{
 		{
 			rate: "5",
-			want: "R$ 5.0000/USDC",
+			want: "**** · 5.0000/USDC",
 		},
 		{
 			rate: "5.5",
-			want: "R$ 5.5000/USDC",
+			want: "**** · 5.5000/USDC",
 		},
 		{
 			rate: "",
-			want: "R$ 5.5000/USDC ⚠",
+			want: "**** · 5.5000/USDC ⚠",
 		},
 	}
 	for _, step := range steps {
@@ -83,7 +83,7 @@ func TestPlugin_ShouldDefaultDisplayToUSD(t *testing.T) {
 	require.Equal(t, DisplayUSD, r.Views()[0].Display)
 }
 
-func TestPlugin_ShouldEstimateMonthlyTotalFromSavedPayments(t *testing.T) {
+func TestPlugin_ShouldShowMonthlyTotalOnlyWhenEnabled(t *testing.T) {
 	source := provider.Source{
 		Details: provider.Details{ID: testHiglobeID, Currency: testCurrencyUSDC},
 		Fetch:   func(context.Context) (string, error) { return "1.5", nil },
@@ -97,11 +97,24 @@ func TestPlugin_ShouldEstimateMonthlyTotalFromSavedPayments(t *testing.T) {
 		require.NoError(t, err)
 	}
 
+	r.Handle(t.Context(), SetDisplay, testHiglobeID)
 	view := r.Views()[0]
+	require.False(t, view.HasTotal)
+	require.NotContains(t, Render(View{Providers: r.Views()}), "Estimated monthly total:")
 
+	r.Handle(t.Context(), SetTotal, string(TotalShown))
+	view = r.Views()[0]
 	require.True(t, view.HasTotal)
 	require.EqualValues(t, 4, view.Total)
 	require.Equal(t, 2, view.Payments)
+	require.Contains(t, Render(View{Providers: r.Views()}), "≈ R$ 0.04 · 1.5000/USDC")
+	require.Contains(t, Render(View{Providers: r.Views()}), "Estimated monthly total: R$ 0.04")
+
+	r.Handle(t.Context(), SetTotal, string(TotalHidden))
+	require.False(t, r.Views()[0].HasTotal)
+	hidden := Render(View{Providers: r.Views()})
+	require.True(t, strings.HasPrefix(hidden, "**** · 1.5000/USDC\n---\nShow total in menu bar |"))
+	require.NotContains(t, hidden, "R$ 0.04")
 }
 
 func testPlugin(t *testing.T) Plugin {

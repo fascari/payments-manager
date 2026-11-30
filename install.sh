@@ -136,7 +136,9 @@ render_wrapper() {
 # <xbar.about>https://github.com/$REPO</xbar.about>
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideLastUpdated>true</swiftbar.hideLastUpdated>
+# <swiftbar.hideAbout>true</swiftbar.hideAbout>
 
+export USDBRL_DISPLAY_VERSION="$display_version"
 binary="\$HOME/$CONFIG_PATH/bin/usdbrl"
 EOF
   cat <<'EOF'

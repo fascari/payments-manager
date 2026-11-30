@@ -48,5 +48,20 @@
   "conversion_checked": "Rate checked at %s",
   "conversion_stale": "Rate is out of date",
   "conversion_invalid_amount": "Enter a positive amount in %s with up to two decimal places.",
-  "conversion_link": "Website"
+  "conversion_link": "Website",
+  "show_total": "Show total in menu bar",
+  "hide_total": "Hide total from menu bar",
+  "about": "About",
+  "about_version": "Version: %s",
+  "about_close": "Close",
+  "check_updates": "Check for updates…",
+  "update_current": "You’re already using the latest version.",
+  "update_available": "Version %s is available. Install it now?",
+  "update_accept": "Update",
+  "update_cancel": "Not now",
+  "update_incompatible": "Version %s is not available for this Mac.",
+  "update_check_failed": "Could not check for updates. Try again later.",
+  "update_install_failed": "Could not install the update. Try again later.",
+  "update_installed": "Version %s installed. If USD-BRL Payments is open, quit and reopen it.",
+  "update_dev": "Updates are available from published versions of the plugin."
 }

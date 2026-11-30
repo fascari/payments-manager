@@ -17,24 +17,27 @@ const (
 )
 
 type Config struct {
-	CacheDir   string
-	ConfigDir  string
-	PluginPath string
-	YahooURL   string
-	AwesomeURL string
-	Now        func() time.Time
-	Location   *time.Location
+	Version        string
+	DisplayVersion string
+	CacheDir       string
+	ConfigDir      string
+	PluginPath     string
+	YahooURL       string
+	AwesomeURL     string
+	Now            func() time.Time
+	Location       *time.Location
 }
 
 func ConfigFromEnvironment() (Config, error) {
 	cfg := Config{
-		CacheDir:   os.Getenv("USDBRL_CACHE_DIR"),
-		ConfigDir:  os.Getenv("USDBRL_CONFIG_DIR"),
-		PluginPath: pluginPath(),
-		YahooURL:   cmp.Or(os.Getenv("USDBRL_YAHOO_URL"), defaultYahooURL),
-		AwesomeURL: cmp.Or(os.Getenv("USDBRL_AWESOME_URL"), defaultAwesomeURL),
-		Now:        time.Now,
-		Location:   time.Local,
+		DisplayVersion: os.Getenv("USDBRL_DISPLAY_VERSION"),
+		CacheDir:       os.Getenv("USDBRL_CACHE_DIR"),
+		ConfigDir:      os.Getenv("USDBRL_CONFIG_DIR"),
+		PluginPath:     pluginPath(),
+		YahooURL:       cmp.Or(os.Getenv("USDBRL_YAHOO_URL"), defaultYahooURL),
+		AwesomeURL:     cmp.Or(os.Getenv("USDBRL_AWESOME_URL"), defaultAwesomeURL),
+		Now:            time.Now,
+		Location:       time.Local,
 	}
 	if cfg.CacheDir != "" && cfg.ConfigDir != "" {
 		return cfg, nil

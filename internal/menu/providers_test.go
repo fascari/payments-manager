@@ -15,9 +15,10 @@ func TestRender_ShouldShowOnlyProviderRateWithoutPayments(t *testing.T) {
 	got := Render(View{
 		Language: locale.English,
 		Providers: []ProviderView{{
-			Provider: provider.Details{ID: testHiglobeID, Currency: testCurrencyUSDC},
-			Display:  testHiglobeID,
-			Rate:     "5.53890",
+			Provider:  provider.Details{ID: testHiglobeID, Currency: testCurrencyUSDC},
+			Display:   testHiglobeID,
+			Rate:      "5.53890",
+			ShowTotal: true,
 		}},
 	})
 
@@ -41,12 +42,13 @@ func TestRender_ShouldUseSelectedProvidersRate(t *testing.T) {
 				Provider: provider.Details{
 					ID: selectedID, Name: "Example USDC", Currency: testCurrencyUSDC, Link: "https://example.com",
 				},
-				Display:  selectedID,
-				Rate:     "5.51894",
-				Checked:  now,
-				Total:    827841,
-				HasTotal: true,
-				Payments: 2,
+				Display:   selectedID,
+				Rate:      "5.51894",
+				Checked:   now,
+				Total:     827841,
+				HasTotal:  true,
+				ShowTotal: true,
+				Payments:  2,
 			},
 		},
 	})

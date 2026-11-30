@@ -17,6 +17,7 @@ type (
 		Message string   `json:"message"`
 		Answer  *string  `json:"answer"`
 		Choices []string `json:"choices"`
+		Buttons []string `json:"buttons"`
 	}
 	Notification struct {
 		Title   string

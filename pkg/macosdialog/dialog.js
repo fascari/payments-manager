@@ -14,8 +14,13 @@ function run() {
     }
     const options = {withTitle: dialog.title};
     if (dialog.answer !== null) options.defaultAnswer = dialog.answer;
+    if (dialog.buttons !== null) {
+        options.buttons = dialog.buttons;
+        options.defaultButton = 1;
+        options.cancelButton = 1;
+    }
     const result = app.displayDialog(dialog.message, options);
     // JXA supplies the dialog result properties.
     //noinspection JSUnresolvedReference
-    return result.textReturned || "";
+    return dialog.buttons !== null ? result.buttonReturned : result.textReturned || "";
 }

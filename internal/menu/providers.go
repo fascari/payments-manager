@@ -26,6 +26,7 @@ type ProviderView struct {
 	Failed    bool
 	Total     int64
 	HasTotal  bool
+	ShowTotal bool
 	Payments  int
 }
 
@@ -39,28 +40,44 @@ func (r renderer) conversionBar() (string, string, bool) {
 		return "", "", false
 	}
 	text := "R$ —"
-	if v.HasTotal {
+	switch {
+	case !v.ShowTotal:
+		text = "****"
+	case v.HasTotal:
 		text = "≈ R$ " + r.s.Cents(v.Total)
 	}
 	if v.Rate != "" {
 		formattedRate := r.s.Decimal(formatProviderRate(v.Rate)) + "/" + v.Provider.Currency
-		if v.Payments == 0 {
+		if v.ShowTotal && v.Payments == 0 {
 			text = "R$ " + formattedRate
 		} else {
 			text += " · " + formattedRate
 		}
 	}
-	var color string
-	if quote := r.v.Quote; quote != nil && r.v.Reason == "" && r.v.Now.Sub(quote.Time) <= staleAfter {
-		change := r.s.Number(math.Abs(quote.ChangePct))
-		arrow, changeColor := r.changeIndicator(quote.ChangePct, change)
-		text += fmt.Sprintf(" · USD/BRL %s %s%%", arrow, change)
-		color = changeColor
-	}
 	if v.Stale {
 		return text + " ⚠", warnColor, true
 	}
-	return text, color, true
+	if arrow, style := r.marketDirection(); arrow != "" {
+		return text + " :" + arrow + ":", style, true
+	}
+	return text, "", true
+}
+
+func (r renderer) marketDirection() (string, string) {
+	q := r.v.Quote
+	if q == nil || r.v.Reason != "" || r.v.Now.Sub(q.Time) > staleAfter {
+		return "", ""
+	}
+	change := r.s.Number(math.Abs(q.ChangePct))
+	_, color := r.changeIndicator(q.ChangePct, change)
+	switch color {
+	case upColor:
+		return "arrow.up", "sfcolor=#1a7f37,#3fb950"
+	case downColor:
+		return "arrow.down", "sfcolor=#cf222e,#ff7b72"
+	default:
+		return "", ""
+	}
 }
 
 func (r renderer) selectedProvider() ProviderView {
@@ -93,10 +110,19 @@ func (r renderer) conversionMenu(v ProviderView) {
 		r.providerItem(r.s.Text("conversion_link"), "href="+v.Provider.Link)
 	}
 	r.out.separator()
-	if v.HasTotal && v.Active() {
+	if v.ShowTotal && v.HasTotal && v.Active() {
 		r.providerItem(fmt.Sprintf(r.s.Text("conversion_total"), r.s.Cents(v.Total)))
 	}
 	r.conversionStatus(v)
+}
+
+func (r renderer) totalVisibility(shown bool) {
+	label, icon, value := "show_total", "eye", TotalShown
+	if shown {
+		label, icon, value = "hide_total", "eye.slash", TotalHidden
+	}
+	params := command(r.v.Plugin, SetTotal, string(value))
+	r.out.line(r.s.Text(label), append(params, "sfimage="+icon, "terminal=false", "refresh=true")...)
 }
 
 func (r renderer) conversionStatus(v ProviderView) {

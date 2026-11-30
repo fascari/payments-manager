@@ -27,6 +27,7 @@ func main() {
 		return
 	}
 
+	cfg.Version = version
 	runner := cli.New(cfg, cli.DependenciesFromEnvironment())
 	defer func() {
 		if recover() != nil && len(args) == 0 {

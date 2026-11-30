@@ -33,6 +33,8 @@ func (r Runner) handleAction(ctx context.Context, args []string) {
 		r.removeAlert(args[1:])
 	case menu.ActionClearAlerts:
 		r.clearAlerts()
+	case menu.About:
+		r.showAbout(ctx)
 	default:
 		r.menuPlugin().Handle(ctx, menu.Action(args[0]), value)
 	}

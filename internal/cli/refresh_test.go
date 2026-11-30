@@ -46,11 +46,11 @@ func TestRefresh_ShouldFetchSelectedProviderOnEachInterval(t *testing.T) {
 	require.Zero(t, fetched)
 	runner.Run(t.Context(), []string{string(menu.SetDisplay), providerID})
 
-	require.Contains(t, runner.Run(t.Context(), nil), "R$ 5.0000/USDC · USD/BRL ▼ 1.62% |")
+	require.Contains(t, runner.Run(t.Context(), nil), "**** · 5.0000/USDC :arrow.down: | sfcolor=")
 	runner.Run(t.Context(), nil)
 	require.Equal(t, 1, fetched)
 	now = now.Add(time.Minute)
-	require.Contains(t, runner.Run(t.Context(), nil), "R$ 5.5000/USDC · USD/BRL ▼ 1.62% |")
+	require.Contains(t, runner.Run(t.Context(), nil), "**** · 5.5000/USDC :arrow.down: | sfcolor=")
 	require.Equal(t, 2, fetched)
 }
 
