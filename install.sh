@@ -2,11 +2,11 @@
 set -euo pipefail
 umask 077
 # scripts/release.sh replaces these assignments when preparing the release installer.
-readonly VERSION='v2.3.0'
-readonly PLUGIN_BUILD='20261130.144815'
-readonly PLUGIN_SHA256_ARM64='09a24e5c052c51589ba82b00be6bae0b0e49ba15b51e880c20e131cbf03cd98b'
-readonly PLUGIN_SHA256_AMD64='a4eb2a87650a6b11c4dfb5268eb3c2b22d0113653e9edf060adbdfa41a86cc2d'
-readonly CONVERTER_SHA256='92f3d39bf7f66f91bb1978daabd3884c1d5761691f6ebef63002eff3d6e4ff97'
+readonly VERSION='v2.3.1'
+readonly PLUGIN_BUILD='20261130.145317'
+readonly PLUGIN_SHA256_ARM64='d185afa6b061f21a96936c15944bf41bda2bf2e96d4458c8625be11e0ac45e08'
+readonly PLUGIN_SHA256_AMD64='7515dd11528867524cebbf2ed442f80b0d0880f3b475eb7debb0fa52c7fc96f4'
+readonly CONVERTER_SHA256='1b8899261da9dc41df17183d6973ee4f650bed8119a2973872d1c3b5cee00eaa'
 readonly RELEASE_ARCH='arm64'
 
 readonly REPO='fascari/swiftbar-usdbrl'
