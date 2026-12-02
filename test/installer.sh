@@ -62,6 +62,15 @@ run_installer() (
     if [ "${fail_wrapper:-0}" = 1 ] && [[ ${3:-} == "$plugins"/usdbrl.*.sh ]]; then
       return 1
     fi
+    # Fail only the install move. The restore move uses the .previous backup.
+    if [ "${fail_binary:-0}" = 1 ] && [[ ${2:-} == *"/.usdbrl."* ]] && [[ ${2:-} != *.previous ]] &&
+      [ "${3:-}" = "$config/bin/usdbrl" ]; then
+      return 1
+    fi
+    if [ "${fail_converter:-0}" = 1 ] && [[ ${1:-} == */Converter.app ]] &&
+      [[ ${2:-} == *"USD-BRL Payments.app" ]]; then
+      return 1
+    fi
     command mv "$@"
   }
   sysctl() {
@@ -91,6 +100,61 @@ run_installer() (
       printf 'invalid\n' >>"$output"
     fi
   }
+  if [ "${monthly_hooks:-0}" = 1 ]; then
+    after_monthly_migration() {
+      local binary=$1 reply
+      if [ "${fail_after_migrate:-0}" = 1 ]; then
+        return 1
+      fi
+      if [ "${check_blocked:-0}" != 1 ]; then
+        return 0
+      fi
+      if [ ! -f "$3" ] || [ ! -f "$4" ]; then
+        return 1
+      fi
+      reply=$(
+        printf '%s\n' '{"version":2,"provider":"higlobe","action":"create-entry","month_token":"legacy-token","entry":{"id":"00000000-0000-0000-0000-000000000002","payment_id":1,"usd":1,"missing_brl":true}}' |
+          USDBRL_CONFIG_DIR="$CONFIG_DIR" USDBRL_CACHE_DIR="$CACHE_DIR" "$binary" --converter-json
+      ) || return 1
+      case $reply in
+        *'"error":"install-in-progress"'*) ;;
+        *)
+          printf 'monthly write was not blocked: %s\n' "$reply" >&2
+          return 1
+          ;;
+      esac
+    }
+    eval "$(declare -f verify_installed_components | sed '1s/verify_installed_components/real_verify_installed_components/')"
+    verify_installed_components() {
+      if [ "${fail_version:-0}" = 1 ]; then
+        return 1
+      fi
+      real_verify_installed_components "$@"
+    }
+    eval "$(declare -f commit_monthly_install | sed '1s/commit_monthly_install/real_commit_monthly_install/')"
+    commit_monthly_install() {
+      if [ "${fail_commit:-0}" = 1 ]; then
+        return 1
+      fi
+      real_commit_monthly_install "$@"
+    }
+    add_login_item() {
+      if [ "${fail_login:-0}" = 1 ]; then
+        return 1
+      fi
+      return 0
+    }
+    start_swiftbar() {
+      if [ -f "$CONFIG_DIR/$MONTHLY_DIR/$MONTHLY_MARKER" ]; then
+        printf 'SwiftBar started before the monthly install committed\n' >&2
+        return 1
+      fi
+      if [ "${fail_refresh:-0}" = 1 ]; then
+        return 1
+      fi
+      return 0
+    }
+  fi
   main "$@"
 )
 
@@ -184,9 +248,241 @@ verify_arch() {
   printf 'ok   local binary and default plugin directory (%s)\n' "$target"
 }
 
+stage_converter() {
+  local dest=$1 binary=$2 generation=$3
+  rm -rf "$dest"
+  mkdir -p "$dest/Contents/MacOS" "$dest/Contents/Resources"
+  cp "$binary" "$dest/Contents/MacOS/Converter"
+  chmod 755 "$dest/Contents/MacOS/Converter"
+  printf '%s\n' "$generation" >"$dest/Contents/Resources/generation"
+  cat >"$dest/Contents/Info.plist" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleExecutable</key><string>Converter</string>
+  <key>CFBundleIdentifier</key><string>dev.felipeascari.usdbrl.converter</string>
+  <key>CFBundleName</key><string>USD-BRL Payments</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>2.3.4</string>
+  <key>LSMinimumSystemVersion</key><string>12.0</string>
+</dict></plist>
+EOF
+  codesign --force --sign - --deep "$dest"
+}
+
+write_legacy_tracker() {
+  local dir=$1
+  local month
+  month=$(date +%Y-%m)
+  mkdir -p "$dir"
+  cat >"$dir/payments.json" <<'EOF'
+{"last_id":1,"entries":[{"id":1,"revision":1,"name":"SM","cents":1000000}]}
+EOF
+  cat >"$dir/monthly-withdrawals.json" <<EOF
+{"schema":1,"month":"$month","token":"legacy-token","withdrawals":{"1":{"usd":4000,"missing_brl":true}}}
+EOF
+}
+
+verify_monthly() {
+  local target=$1 plugins config cache provider tracker marker backup binary app previous_app converter
+  local month
+  local original="$work/original-tracker.json"
+  local HOME="$work/monthly/home"
+  export HOME
+  local monthly_hooks=1
+  local fail_after_migrate=0 fail_binary=0 fail_wrapper=0 fail_converter=0
+  local fail_version=0 fail_commit=0 fail_login=0 fail_refresh=0 check_blocked=0
+  plugins="$HOME/SwiftBar Plugins"
+  config="$HOME/Library/Application Support/usdbrl-swiftbar"
+  cache="$HOME/Library/Caches/usdbrl-swiftbar"
+  provider="$config/higlobe"
+  tracker="$provider/monthly-withdrawals.json"
+  marker="$provider/monthly-withdrawals.json.installing"
+  backup="$provider/monthly-withdrawals.json.backup"
+  converter="$config/USD-BRL Payments.app"
+  binary="$assets/usdbrl-darwin-$target"
+  app="$work/next-converter.app"
+  previous_app="$work/previous-converter.app"
+  stage_converter "$previous_app" "$binary" previous
+  stage_converter "$app" "$binary" next
+
+  reset_monthly_home() {
+    rm -rf "$config" "$plugins" "$cache"
+    mkdir -p "$plugins" "$config/bin" "$cache"
+    printf 'previous binary\n' >"$config/bin/usdbrl"
+    chmod 700 "$config/bin/usdbrl"
+    printf '#!/bin/bash\n' >"$plugins/usdbrl.1m.sh"
+    chmod 700 "$plugins/usdbrl.1m.sh"
+    /usr/bin/ditto "$previous_app" "$converter"
+    fail_after_migrate=0
+    fail_binary=0
+    fail_wrapper=0
+    fail_converter=0
+    fail_version=0
+    fail_commit=0
+    fail_login=0
+    fail_refresh=0
+    check_blocked=0
+  }
+
+  assert_previous_install() {
+    local label=$1
+    [ "$(cat "$config/bin/usdbrl")" = "previous binary" ] || {
+      printf 'FAIL %s: binary was not restored\n' "$label" >&2
+      return 1
+    }
+    [ "$(cat "$converter/Contents/Resources/generation")" = previous ] || {
+      printf 'FAIL %s: converter was not restored\n' "$label" >&2
+      return 1
+    }
+    [ "$(cat "$plugins/usdbrl.1m.sh")" = '#!/bin/bash' ] || {
+      printf 'FAIL %s: wrapper was not restored\n' "$label" >&2
+      return 1
+    }
+    [ ! -e "$marker" ] || {
+      printf 'FAIL %s: install marker remained\n' "$label" >&2
+      return 1
+    }
+  }
+
+  expect_tracker_rollback() {
+    local label=$1
+    if run_installer --plugin "$binary" --converter "$app" --interval 1m >"$work/monthly.log" 2>&1; then
+      printf 'FAIL %s: install succeeded\n' "$label" >&2
+      cat "$work/monthly.log" >&2
+      return 1
+    fi
+    cmp -s "$tracker" "$original" || {
+      printf 'FAIL %s: tracker was not restored\n' "$label" >&2
+      cat "$work/monthly.log" >&2
+      return 1
+    }
+    [ ! -e "$backup" ] || {
+      printf 'FAIL %s: tracker backup remained\n' "$label" >&2
+      return 1
+    }
+    assert_previous_install "$label"
+  }
+
+  reset_monthly_home
+  write_legacy_tracker "$provider"
+  cp "$tracker" "$original"
+  check_blocked=1
+  run_installer --plugin "$binary" --converter "$app" --interval 1m >"$work/monthly.log" 2>&1 || {
+    printf 'FAIL monthly install\n' >&2
+    cat "$work/monthly.log" >&2
+    return 1
+  }
+  grep -q '"schema":2' "$tracker"
+  grep -q '"prior_balance":true' "$tracker"
+  grep -q '"usd":4000' "$tracker"
+  [ ! -e "$marker" ]
+  [ ! -e "$backup" ]
+  cmp -s "$config/bin/usdbrl" "$binary"
+  [ "$(cat "$converter/Contents/Resources/generation")" = next ]
+  codesign --verify --deep --strict "$converter"
+  printf 'ok   migrate an existing tracker before the converter is current (%s)\n' "$target"
+
+  reset_monthly_home
+  mkdir -p "$provider"
+  month=$(date +%Y-%m)
+  cat >"$tracker" <<EOF
+{"schema":2,"month":"$month","token":"current-token","entries":[{"id":"prior-1","payment_id":1,"usd":100,"missing_brl":true,"prior_balance":true}]}
+EOF
+  printf '%s\n' '{"schema":1,"month":"2000-01","token":"stale-backup","withdrawals":{}}' >"$backup"
+  cp "$tracker" "$original"
+  fail_version=1
+  expect_tracker_rollback 'stale backup'
+  printf 'ok   a leftover backup is not restored over the current tracker (%s)\n' "$target"
+
+  reset_monthly_home
+  check_blocked=0
+  run_installer --plugin "$binary" --converter "$app" --interval 1m >"$work/monthly.log" 2>&1 || {
+    printf 'FAIL install without a tracker\n' >&2
+    cat "$work/monthly.log" >&2
+    return 1
+  }
+  [ ! -e "$tracker" ]
+  [ ! -e "$marker" ]
+  [ ! -e "$backup" ]
+  cmp -s "$config/bin/usdbrl" "$binary"
+  printf 'ok   install with no tracker leaves it absent (%s)\n' "$target"
+
+  reset_monthly_home
+  mkdir -p "$provider"
+  printf '%s\n' '{"schema":1,"month":"not-a-month","token":"legacy","withdrawals":{}}' >"$tracker"
+  cp "$tracker" "$original"
+  expect_tracker_rollback 'invalid tracker'
+  printf 'ok   invalid tracker aborts without replacing data (%s)\n' "$target"
+
+  reset_monthly_home
+  write_legacy_tracker "$provider"
+  cp "$tracker" "$original"
+  fail_after_migrate=1
+  expect_tracker_rollback 'migration rejected'
+  reset_monthly_home
+  mkdir -p "$provider"
+  fail_after_migrate=1
+  if run_installer --plugin "$binary" --converter "$app" --interval 1m >"$work/monthly.log" 2>&1; then
+    printf 'FAIL absent tracker rollback succeeded\n' >&2
+    return 1
+  fi
+  [ ! -e "$tracker" ]
+  [ ! -e "$marker" ]
+  [ ! -e "$backup" ]
+  assert_previous_install 'absent tracker rollback'
+  printf 'ok   pre-commit migration failure restores the tracker (%s)\n' "$target"
+
+  reset_monthly_home
+  write_legacy_tracker "$provider"
+  cp "$tracker" "$original"
+  fail_binary=1
+  expect_tracker_rollback 'binary replacement'
+  reset_monthly_home
+  write_legacy_tracker "$provider"
+  cp "$tracker" "$original"
+  fail_wrapper=1
+  expect_tracker_rollback 'wrapper replacement'
+  reset_monthly_home
+  write_legacy_tracker "$provider"
+  cp "$tracker" "$original"
+  fail_converter=1
+  expect_tracker_rollback 'converter replacement'
+  reset_monthly_home
+  write_legacy_tracker "$provider"
+  cp "$tracker" "$original"
+  fail_version=1
+  expect_tracker_rollback 'version verification'
+  reset_monthly_home
+  write_legacy_tracker "$provider"
+  cp "$tracker" "$original"
+  fail_commit=1
+  expect_tracker_rollback 'commit'
+  printf 'ok   each pre-commit failure restores components and tracker (%s)\n' "$target"
+
+  reset_monthly_home
+  write_legacy_tracker "$provider"
+  fail_login=1
+  fail_refresh=1
+  if run_installer --plugin "$binary" --converter "$app" --interval 1m --login-item >"$work/monthly.log" 2>&1; then
+    printf 'FAIL post-commit refresh was reported as success\n' >&2
+    return 1
+  fi
+  grep -q '"schema":2' "$tracker"
+  grep -q '"usd":4000' "$tracker"
+  [ ! -e "$marker" ]
+  [ ! -e "$backup" ]
+  cmp -s "$config/bin/usdbrl" "$binary"
+  [ "$(cat "$converter/Contents/Resources/generation")" = next ]
+  grep -Fq 'could not add the login item' "$work/monthly.log"
+  grep -Fq 'could not refresh SwiftBar' "$work/monthly.log"
+  printf 'ok   post-commit refresh failure does not roll back (%s)\n' "$target"
+}
+
 verify_swiftbar_refresh
 if [ "$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" = 1 ]; then
   verify_arch arm64
+  verify_monthly arm64
 else
   printf 'skip arm64: requires Apple Silicon\n'
 fi

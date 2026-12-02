@@ -225,7 +225,7 @@ replace_with_converter() {
 add_login_item() {
   log "Adding SwiftBar to the login items (macOS may ask to let this terminal control System Events)"
   osascript -e 'tell application "System Events" to if not (exists login item "SwiftBar") then make login item at end with properties {path:"/Applications/SwiftBar.app", hidden:false}' >/dev/null ||
-    die "could not add the login item; turn on launch at login in the SwiftBar preferences instead"
+    return 1
 }
 
 start_swiftbar() {
@@ -288,11 +288,140 @@ replace_plugin() {
   die "could not install plugin wrapper: $wrapper"
 }
 
+# Higlobe keeps the monthly tracker in its provider directory, not the config root.
+readonly MONTHLY_DIR='higlobe'
+readonly MONTHLY_TRACKER='monthly-withdrawals.json'
+readonly MONTHLY_BACKUP='monthly-withdrawals.json.backup'
+readonly MONTHLY_MARKER='monthly-withdrawals.json.installing'
+
+converter_action() {
+  local binary=$1 action=$2 reply
+  reply=$(
+    printf '%s\n' "{\"version\":2,\"provider\":\"higlobe\",\"action\":\"${action}\"}" |
+      USDBRL_CONFIG_DIR="$CONFIG_DIR" \
+      USDBRL_CACHE_DIR="$CACHE_DIR" \
+      "$binary" --converter-json
+  ) || return 1
+  [ -n "$reply" ] || return 1
+  case $reply in
+    *'"error":'*) return 1 ;;
+  esac
+}
+
+migrate_monthly_tracker() {
+  local binary=$1 monthly_file=$2 record=$3
+  if [ -f "$monthly_file" ]; then
+    printf '1\n' >"$record"
+  else
+    printf '0\n' >"$record"
+  fi
+  converter_action "$binary" migrate
+}
+
+commit_monthly_install() {
+  converter_action "$1" commit-install
+}
+
+after_monthly_migration() {
+  return 0
+}
+
+verify_staged_components() {
+  local binary=$1 wrapper=$2 converter=$3
+  "$binary" --version >/dev/null || return 1
+  bash -n "$wrapper" || return 1
+  if [ -n "$converter" ]; then
+    codesign --verify --deep --strict "$converter" || return 1
+    [ -x "$converter/Contents/MacOS/Converter" ] || return 1
+  fi
+}
+
+verify_installed_components() {
+  local binary=$1 wrapper=$2 display_version=$3 converter=$4 expected=$5 got
+  got=$("$binary" --version) || return 1
+  [ "$got" = "$expected" ] || return 1
+  grep -qxF "# <xbar.version>$display_version</xbar.version>" "$wrapper" || return 1
+  if [ -n "$converter" ]; then
+    codesign --verify --deep --strict "$converter" || return 1
+    [ -x "$converter/Contents/MacOS/Converter" ] || return 1
+  fi
+}
+
+save_component_snapshots() {
+  local snapshot=$1 binary=$2 wrapper=$3
+  mkdir -p "$snapshot"
+  rm -f "$snapshot/binary" "$snapshot/wrapper" "$snapshot/app-path"
+  rm -rf "$snapshot/app"
+  if [ -e "$binary" ]; then
+    cp -p "$binary" "$snapshot/binary"
+  fi
+  if [ -e "$wrapper" ]; then
+    cp -p "$wrapper" "$snapshot/wrapper"
+  fi
+  if [ -e "$CONFIG_DIR/USD-BRL Payments.app" ]; then
+    /usr/bin/ditto "$CONFIG_DIR/USD-BRL Payments.app" "$snapshot/app"
+    printf '%s\n' "$CONFIG_DIR/USD-BRL Payments.app" >"$snapshot/app-path"
+  elif [ -e "$CONFIG_DIR/Converter.app" ]; then
+    /usr/bin/ditto "$CONFIG_DIR/Converter.app" "$snapshot/app"
+    printf '%s\n' "$CONFIG_DIR/Converter.app" >"$snapshot/app-path"
+  fi
+}
+
+restore_component_snapshots() {
+  local snapshot=$1 binary=$2 wrapper=$3 app_path=''
+  [ -d "$snapshot" ] || return 0
+  if [ -f "$snapshot/binary" ]; then
+    cp -p "$snapshot/binary" "$binary"
+    chmod 700 "$binary"
+  else
+    rm -f "$binary"
+  fi
+  if [ -f "$snapshot/wrapper" ]; then
+    cp -p "$snapshot/wrapper" "$wrapper"
+    chmod 700 "$wrapper"
+  else
+    rm -f "$wrapper"
+  fi
+  rm -rf "$CONFIG_DIR/USD-BRL Payments.app" "$CONFIG_DIR/Converter.app"
+  if [ -d "$snapshot/app" ] && [ -f "$snapshot/app-path" ]; then
+    app_path=$(cat "$snapshot/app-path")
+    /usr/bin/ditto "$snapshot/app" "$app_path"
+  fi
+}
+
+rollback_monthly_tracker() {
+  local monthly_file=$1 monthly_backup=$2 monthly_marker=$3 record=$4 restore=$5 existed
+  [ "${install_committed:-0}" = 1 ] && return 0
+  [ -n "$record" ] && [ -f "$record" ] || return 0
+  existed=$(cat "$record")
+  if [ "$existed" = 1 ]; then
+    if [ "$restore" = 1 ] && [ -f "$monthly_backup" ]; then
+      mv -f "$monthly_backup" "$monthly_file" || return 1
+    fi
+  else
+    rm -f "$monthly_file" "$monthly_backup"
+  fi
+  rm -f "$monthly_marker"
+}
+
+install_late_failure() {
+  printf 'error: %s\n' "$1" >&2
+  if [ "${install_committed:-0}" = 1 ]; then
+    late_failure=1
+    return 0
+  fi
+  die "$1"
+}
+
 install_plugin() (
   local interval=$1 local_plugin=$2 login_item=$3
   local work_dir staged_binary='' staged_wrapper=''
   local previous_dir plugin_dir wrapper existing
   local build=$PLUGIN_BUILD
+  local install_committed=0 components_replaced=0 late_failure=0
+  local monthly_file='' monthly_backup='' monthly_marker='' tracker_record=''
+  local monthly_restore_backup=0
+  local component_snapshot='' display_version='' expected_binary_version=''
   if [ -n "$interval" ]; then
     [[ $interval =~ ^[0-9]+[smhd]$ ]] || die "invalid interval: $interval (examples: 30s, 1m, 5m, 1h)"
   fi
@@ -301,7 +430,28 @@ install_plugin() (
   work_dir=$(mktemp -d)
   local CONVERTER_STAGE=''
   local wrapper_stage=''
-  trap 'restore_wrappers "$wrapper_stage" "${plugin_dir:-}"; cleanup_install "$work_dir" "$staged_binary" "$staged_wrapper"; cleanup_converter_stage "$CONVERTER_STAGE"' EXIT
+  monthly_file="$CONFIG_DIR/$MONTHLY_DIR/$MONTHLY_TRACKER"
+  monthly_backup="$CONFIG_DIR/$MONTHLY_DIR/$MONTHLY_BACKUP"
+  monthly_marker="$CONFIG_DIR/$MONTHLY_DIR/$MONTHLY_MARKER"
+  tracker_record="$work_dir/tracker-existed"
+  component_snapshot="$work_dir/component-snapshot"
+  # Invoked by the EXIT trap, including after die.
+  # shellcheck disable=SC2317
+  install_cleanup() {
+    if [ "$install_committed" != 1 ]; then
+      rollback_monthly_tracker "$monthly_file" "$monthly_backup" "$monthly_marker" "$tracker_record" \
+        "$monthly_restore_backup"
+      if [ "$components_replaced" = 1 ]; then
+        restore_component_snapshots "$component_snapshot" "$CONFIG_DIR/bin/usdbrl" "$wrapper"
+      fi
+    fi
+    rm -f "$tracker_record"
+    rm -rf "$component_snapshot"
+    restore_wrappers "$wrapper_stage" "${plugin_dir:-}"
+    cleanup_install "$work_dir" "$staged_binary" "$staged_wrapper"
+    cleanup_converter_stage "$CONVERTER_STAGE"
+  }
+  trap install_cleanup EXIT
   prepare_binary "$work_dir/plugin" "$local_plugin"
   prepare_converter "$work_dir" "${local_converter:-}" "$local_plugin"
   if [ -n "$local_plugin" ]; then
@@ -330,7 +480,8 @@ install_plugin() (
   staged_binary=$(mktemp "$CONFIG_DIR/bin/.usdbrl.XXXXXX")
   staged_wrapper=$(mktemp "$plugin_dir/.usdbrl.XXXXXX")
   install -m 700 "$work_dir/plugin" "$staged_binary"
-  render_wrapper "$VERSION (build $build)" >"$staged_wrapper"
+  display_version="$VERSION (build $build)"
+  render_wrapper "$display_version" >"$staged_wrapper"
   bash -n "$staged_wrapper"
   chmod 700 "$staged_wrapper"
 
@@ -343,7 +494,40 @@ install_plugin() (
   if [ -d "$work_dir/Converter.app" ]; then
     CONVERTER_STAGE=$(mktemp -d "$CONFIG_DIR/.converter-install.XXXXXX")
     /usr/bin/ditto "$work_dir/Converter.app" "$CONVERTER_STAGE/Converter.app"
+    # Verify the staged pair before migration, and keep the previous components until commit.
+    verify_staged_components "$staged_binary" "$staged_wrapper" "$CONVERTER_STAGE/Converter.app" ||
+      die "could not verify the staged plugin and converter"
+    expected_binary_version=$("$staged_binary" --version) || die "could not run the staged plugin"
+    save_component_snapshots "$component_snapshot" "$CONFIG_DIR/bin/usdbrl" "$wrapper"
+    # A backup left after commit is an older pre-image. Drop it unless an install is still open.
+    if [ -f "$monthly_marker" ]; then
+      monthly_restore_backup=1
+    else
+      rm -f "$monthly_backup" || die "could not remove the monthly tracker backup"
+    fi
+    if ! migrate_monthly_tracker "$staged_binary" "$monthly_file" "$tracker_record"; then
+      if [ -f "$monthly_backup" ]; then
+        monthly_restore_backup=1
+      fi
+      die "could not migrate monthly withdrawals"
+    fi
+    if [ -f "$monthly_backup" ]; then
+      monthly_restore_backup=1
+    fi
+    after_monthly_migration "$staged_binary" "$monthly_file" "$monthly_marker" "$monthly_backup" ||
+      die "monthly migration was rejected"
     replace_with_converter "$staged_binary" "$staged_wrapper" "$wrapper"
+    components_replaced=1
+    verify_installed_components \
+      "$CONFIG_DIR/bin/usdbrl" "$wrapper" "$display_version" \
+      "$CONFIG_DIR/USD-BRL Payments.app" "$expected_binary_version" ||
+      die "installed component version mismatch"
+    if commit_monthly_install "$CONFIG_DIR/bin/usdbrl"; then
+      install_committed=1
+    else
+      die "could not commit the monthly tracker"
+    fi
+    rm -f "$monthly_backup" || printf 'error: could not remove the monthly tracker backup\n' >&2
   else
     replace_plugin "$staged_binary" "$staged_wrapper" "$wrapper"
   fi
@@ -353,9 +537,13 @@ install_plugin() (
   log "Installed $wrapper"
 
   if [ "$login_item" = 1 ]; then
-    add_login_item
+    add_login_item ||
+      install_late_failure "could not add the login item; turn on launch at login in the SwiftBar preferences instead"
   fi
-  start_swiftbar "$previous_dir"
+  start_swiftbar "$previous_dir" || install_late_failure "could not refresh SwiftBar"
+  if [ "$late_failure" = 1 ]; then
+    exit 1
+  fi
   log "Done. The rate shows up in the menu bar within a few seconds."
 )
 
