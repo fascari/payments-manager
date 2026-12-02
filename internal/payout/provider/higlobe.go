@@ -3,6 +3,7 @@ package provider
 import (
 	"bytes"
 	"context"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"io"
@@ -18,11 +19,17 @@ import (
 
 const (
 	HiglobeURL  = "https://higlobe.com/api/public/withdrawals/quote"
+	HiglobeID   = "higlobe"
 	reference   = 1000
 	maxResponse = 64 << 10
 )
 
-var errQuote = errors.New("invalid Higlobe quote")
+var (
+	errQuote = errors.New("invalid Higlobe quote")
+
+	//go:embed icons/higlobe.png
+	higlobeIcon []byte
+)
 
 type (
 	quoteData struct {
@@ -45,9 +52,11 @@ type (
 func (c HiglobeClient) Source() Source {
 	return Source{
 		Details: Details{
-			ID: "higlobe", Name: "Higlobe", Currency: "USDC", Link: "https://higlobe.com/pt-br/withdraw",
+			ID: HiglobeID, Name: "Higlobe", Currency: "USDC", Link: "https://higlobe.com/pt-br/withdraw",
 		},
-		Fetch: c.Fetch,
+		Fetch:        c.Fetch,
+		TrackMonthly: true,
+		Icon:         higlobeIcon,
 	}
 }
 

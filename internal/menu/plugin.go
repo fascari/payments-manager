@@ -34,8 +34,9 @@ func (a Plugin) service(source provider.Source) payout.Service {
 			ConfigDir: filepath.Join(a.ConfigDir, source.ID),
 			CacheDir:  filepath.Join(a.CacheDir, source.ID),
 		},
-		Now:   a.Now,
-		Fetch: source.Fetch,
+		Now:          a.Now,
+		Fetch:        source.Fetch,
+		TrackMonthly: source.TrackMonthly,
 	}
 }
 
@@ -84,14 +85,32 @@ func (a Plugin) providerByID(id string) provider.Source {
 }
 
 func (a Plugin) view(source provider.Source, display Display) ProviderView {
-	store := a.service(source).Store
+	service := a.service(source)
+	store := service.Store
 	cache := store.ReadRate()
 	raw, _ := os.ReadFile(filepath.Join(a.ConfigDir, totalFile))
 	showTotal := string(raw) == string(TotalShown)
 	view := ProviderView{
-		Provider: source.Details, Display: display, Rate: cache.Rate, Checked: cache.Checked,
+		Provider: source.Details, Icon: source.Icon, Display: display, Rate: cache.Rate, Checked: cache.Checked,
 		Attempted: cache.Attempted, Stale: cache.Stale(a.Now()), Failed: cache.Failed,
 		ShowTotal: showTotal,
+	}
+	if service.TrackMonthly {
+		snapshot, err := service.MonthlySnapshot()
+		if !showTotal {
+			return view
+		}
+		if err != nil {
+			payments, _ := payout.UnavailablePayments(err)
+			view.Payments = max(1, len(payments))
+			return view
+		}
+		view.Payments = len(snapshot.Payments)
+		if view.Payments > 0 {
+			view.Total, err = snapshot.Estimate(cache.Rate)
+			view.HasTotal = err == nil
+		}
+		return view
 	}
 	if !showTotal {
 		return view

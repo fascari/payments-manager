@@ -2,7 +2,6 @@ package menu
 
 import (
 	"cmp"
-	_ "embed"
 	"encoding/base64"
 	"fmt"
 	"math"
@@ -13,11 +12,9 @@ import (
 	"github.com/fascari/swiftbar-usdbrl/pkg/swiftbartext"
 )
 
-//go:embed icons/higlobe.png
-var higlobeIcon []byte
-
 type ProviderView struct {
 	Provider  provider.Details
+	Icon      []byte
 	Display   Display
 	Rate      string
 	Checked   time.Time
@@ -101,8 +98,8 @@ func (r renderer) providers() {
 
 func (r renderer) conversionMenu(v ProviderView) {
 	params := []string(nil)
-	if v.Provider.ID == "higlobe" {
-		params = append(params, "image="+base64.StdEncoding.EncodeToString(higlobeIcon))
+	if len(v.Icon) > 0 {
+		params = append(params, "image="+base64.StdEncoding.EncodeToString(v.Icon))
 	}
 	r.out.line(v.Provider.Name, params...)
 	r.conversionAction(OpenConverter, v.Provider.ID, r.s.Text("conversion_open"))

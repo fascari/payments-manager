@@ -85,8 +85,11 @@ func TestPlugin_ShouldDefaultDisplayToUSD(t *testing.T) {
 
 func TestPlugin_ShouldShowMonthlyTotalOnlyWhenEnabled(t *testing.T) {
 	source := provider.Source{
-		Details: provider.Details{ID: testHiglobeID, Currency: testCurrencyUSDC},
-		Fetch:   func(context.Context) (string, error) { return "1.5", nil },
+		Details: provider.Details{ID: testProviderID, Currency: testCurrencyUSDC},
+		Fetch: func(context.Context) (string, error) {
+			return "1.5", nil
+		},
+		TrackMonthly: true,
 	}
 	r := testPlugin(t)
 	r.Providers = []provider.Source{source}
@@ -97,7 +100,7 @@ func TestPlugin_ShouldShowMonthlyTotalOnlyWhenEnabled(t *testing.T) {
 		require.NoError(t, err)
 	}
 
-	r.Handle(t.Context(), SetDisplay, testHiglobeID)
+	r.Handle(t.Context(), SetDisplay, testProviderID)
 	view := r.Views()[0]
 	require.False(t, view.HasTotal)
 	require.NotContains(t, Render(View{Providers: r.Views()}), "Estimated monthly total:")
@@ -110,11 +113,20 @@ func TestPlugin_ShouldShowMonthlyTotalOnlyWhenEnabled(t *testing.T) {
 	require.Contains(t, Render(View{Providers: r.Views()}), "≈ R$ 0.04 · 1.5000/USDC")
 	require.Contains(t, Render(View{Providers: r.Views()}), "Estimated monthly total: R$ 0.04")
 
+	snapshot, err := service.MonthlySnapshot()
+	require.NoError(t, err)
+	require.NoError(t, service.ChangeMonth(payout.MonthlyChange{
+		Token: snapshot.Month.Token, Payment: snapshot.Payments[0],
+		Withdrawal: payout.Withdrawal{USD: 1, BRL: new(int64(19))},
+	}))
+	require.Contains(t, Render(View{Providers: r.Views()}), "≈ R$ 0.02 · 1.5000/USDC")
+
 	r.Handle(t.Context(), SetTotal, string(TotalHidden))
 	require.False(t, r.Views()[0].HasTotal)
 	hidden := Render(View{Providers: r.Views()})
 	require.True(t, strings.HasPrefix(hidden, "**** · 1.5000/USDC\n---\nShow total in menu bar |"))
-	require.NotContains(t, hidden, "R$ 0.04")
+	require.NotContains(t, hidden, "Estimated monthly total:")
+	require.NotContains(t, hidden, "Enter a positive amount")
 }
 
 func testPlugin(t *testing.T) Plugin {

@@ -43,6 +43,7 @@ func TestRender_ShouldUseSelectedProvidersRate(t *testing.T) {
 					ID: selectedID, Name: "Example USDC", Currency: testCurrencyUSDC, Link: "https://example.com",
 				},
 				Display:   selectedID,
+				Icon:      []byte{1},
 				Rate:      "5.51894",
 				Checked:   now,
 				Total:     827841,
@@ -55,6 +56,7 @@ func TestRender_ShouldUseSelectedProvidersRate(t *testing.T) {
 	require.Contains(t, got, "≈ R$ 8.278,41 · 5,5189/USDC\n")
 	require.NotContains(t, got, "Provedores")
 	require.Contains(t, got, "\nExample USD\n")
+	require.Contains(t, got, "\nExample USDC | image=")
 	require.Contains(t, got, "param1=--open-converter param2=sample-usdc")
 	require.Contains(t, got, "Taxa efetiva de referência: R$ 5,5189 por USDC")
 	require.Contains(t, got, "Cotação consultada em 27/11/2026 16:17:00")

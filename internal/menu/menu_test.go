@@ -62,6 +62,7 @@ func TestRender_ShouldKeepHiglobeSubmenu(t *testing.T) {
 					Link:     "https://higlobe.com",
 				},
 				Display: testHiglobeID,
+				Icon:    []byte{1},
 				Rate:    "5.51894",
 				Checked: now,
 				Total:   827841, HasTotal: true, Payments: 2,
