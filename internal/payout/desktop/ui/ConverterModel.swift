@@ -19,16 +19,58 @@ struct Payment: Identifiable {
 
 private enum Action: String, Encodable {
     case read, refresh, add, edit, remove
+    case resetMonth = "reset-month"
+    case createEntry = "create-entry"
+    case editEntry = "edit-entry"
+    case removeEntry = "remove-entry"
+    case settleMonth = "settle-month"
+    case splitPrior = "split-prior"
+}
+
+struct Withdrawal: Codable {
+    var usd: Int64 = 0
+    var brl: Int64?
+    var missing_brl = false
+    var settled = false
+
+    var recorded: Bool { usd > 0 || settled }
+}
+
+struct MonthlySummary: Decodable {
+    let month: String
+    let token: String
+    let entries: [MonthEntry]?
+    let settled: [String: Bool]?
+    let withdrawals: [String: Withdrawal]?
+    let estimate: Int64?
+
+    var rows: [MonthEntry] { entries ?? [] }
+
+    func entries(for payment: SavedPayment) -> [MonthEntry] {
+        rows.filter { $0.payment_id == payment.id }.sorted { lhs, rhs in
+            if lhs.prior != rhs.prior { return lhs.prior }
+            if lhs.date != rhs.date { return lhs.date < rhs.date }
+            return lhs.id < rhs.id
+        }
+    }
+
+    func isSettled(_ payment: SavedPayment) -> Bool {
+        settled?[String(payment.id)] == true
+    }
 }
 
 private struct Request: Encodable {
-    let version = 1
+    let version = 2
     let provider: String
     let action: Action
     var payment: SavedPayment?
     var name: String?
     var amount: String?
     var request_id: String?
+    var month_token: String?
+    var entry: MonthEntry?
+    var prior_id: String?
+    var settled: Bool?
 }
 
 private struct Snapshot: Decodable {
@@ -43,6 +85,10 @@ private struct Snapshot: Decodable {
     var stale: Bool
     var payments: [SavedPayment]?
     var payment_id: UInt64?
+    var monthly: MonthlySummary?
+    var history: [MonthlySummary]?
+    var monthly_unavailable: Bool?
+    var payment_tracked: Bool?
 }
 
 struct Connection {
@@ -67,6 +113,8 @@ final class ConverterModel: ObservableObject {
     @Published var keypad: KeypadTarget?
     @Published private(set) var busy = false
     @Published private(set) var error: String?
+    @Published private(set) var windowTitle = "Payment converter"
+    @Published var editingWithdrawal = false
     @Published private(set) var removed: Payment?
     @Published private var snapshot: Snapshot?
     private var connection: Connection?
@@ -79,7 +127,13 @@ final class ConverterModel: ObservableObject {
     var checked: Date? { rate == nil ? nil : snapshot?.checked }
     var rate: Decimal? { decimal(snapshot?.rate ?? "") }
     var market: Decimal? { decimal(snapshot?.market ?? "") }
-    var hasUnsavedChanges: Bool { payments.contains(where: dirty) }
+    var hasUnsavedChanges: Bool { editingWithdrawal || payments.contains(where: dirty) }
+    var monthly: MonthlySummary? { snapshot?.monthly }
+    var history: [MonthlySummary] { snapshot?.history ?? [] }
+    var monthlyPayments: [SavedPayment] { snapshot?.payments ?? [] }
+    var monthlyUnavailable: Bool { snapshot?.monthly_unavailable == true }
+    var trackingUnavailable: Bool { ready && connection?.provider == "higlobe" && monthly == nil }
+    var paymentCurrency: String { monthly != nil || monthlyUnavailable ? "USD" : currency }
 
     func text(_ pt: String, _ en: String) -> String { portuguese ? pt : en }
 
@@ -170,19 +224,79 @@ final class ConverterModel: ObservableObject {
         }
     }
 
-    func amount(_ input: String) -> Decimal? {
+    func syncMonth() {
+        guard monthly != nil || monthlyUnavailable, let connection else { return }
+        perform(Request(provider: connection.provider, action: .read)) { _ in }
+    }
+
+    func createEntry(_ entry: MonthEntry, token: String, done: @escaping (Bool) -> Void) {
+        monthWrite(.createEntry, token: token, entry: entry, done: done)
+    }
+
+    func editEntry(_ entry: MonthEntry, token: String, done: @escaping (Bool) -> Void) {
+        monthWrite(.editEntry, token: token, entry: entry, done: done)
+    }
+
+    func removeEntry(_ entry: MonthEntry, token: String, done: @escaping (Bool) -> Void) {
+        monthWrite(.removeEntry, token: token, entry: entry, done: done)
+    }
+
+    func setSettled(_ settled: Bool, payment: SavedPayment, token: String, done: @escaping (Bool) -> Void) {
+        guard let connection else {
+            done(false)
+            return
+        }
+        let request = Request(provider: connection.provider, action: .settleMonth, payment: payment,
+                              month_token: token, settled: settled)
+        perform(request) { result in
+            if result.error == nil { refreshMenu(connection.wrapper) }
+            done(result.error == nil)
+        }
+    }
+
+    func splitPrior(_ prior: MonthEntry, entry: MonthEntry, token: String, done: @escaping (Bool) -> Void) {
+        guard let connection else {
+            done(false)
+            return
+        }
+        let request = Request(provider: connection.provider, action: .splitPrior, month_token: token,
+                              entry: entry, prior_id: prior.id)
+        perform(request) { result in
+            if result.error == nil { refreshMenu(connection.wrapper) }
+            done(result.error == nil)
+        }
+    }
+
+    func resetMonth(token: String) {
+        guard let connection else { return }
+        perform(Request(provider: connection.provider, action: .resetMonth, month_token: token)) { result in
+            if result.error == nil { refreshMenu(connection.wrapper) }
+        }
+    }
+
+    func cents(_ input: String) -> Int64? {
+        amount(input, allowZero: true).map { NSDecimalNumber(decimal: $0 * 100).int64Value }
+    }
+
+    func optionalCents(_ input: String) -> OptionalCents {
+        if input.trimmingCharacters(in: .whitespaces).isEmpty { return .blank }
+        guard let cents = cents(input) else { return .invalid }
+        return .value(cents)
+    }
+
+    func amount(_ input: String, allowZero: Bool = false) -> Decimal? {
         let text = normalize(input)
         guard text.range(of: #"^[0-9]{1,18}(\.[0-9]{1,2})?$"#, options: .regularExpression) != nil,
-              let value = decimal(text), value > 0, value <= Decimal(Int64.max) / 100 else { return nil }
+              let value = decimal(text), value > 0 || allowZero, value <= Decimal(Int64.max) / 100 else { return nil }
         return value
     }
 
     func normalize(_ text: String) -> String {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
-        if portuguese && trimmed.range(of: #"^[0-9]{1,3}(\.[0-9]{3})+(,[0-9]{1,2})?$"#, options: .regularExpression) != nil {
+        if trimmed.range(of: #"^[0-9]{1,3}(\.[0-9]{3})+(,[0-9]{1,2})?$"#, options: .regularExpression) != nil {
             return trimmed.replacingOccurrences(of: ".", with: "").replacingOccurrences(of: ",", with: ".")
         }
-        if !portuguese && trimmed.range(of: #"^[0-9]{1,3}(,[0-9]{3})+(\.[0-9]{1,2})?$"#, options: .regularExpression) != nil {
+        if trimmed.range(of: #"^[0-9]{1,3}(,[0-9]{3})+(\.[0-9]{1,2})?$"#, options: .regularExpression) != nil {
             return trimmed.replacingOccurrences(of: ",", with: "")
         }
         return trimmed.replacingOccurrences(of: ",", with: ".")
@@ -191,6 +305,17 @@ final class ConverterModel: ObservableObject {
     func keypadText(_ text: String) -> String {
         let value = normalize(text)
         return portuguese ? value.replacingOccurrences(of: ".", with: ",") : value
+    }
+
+    private func monthWrite(_ action: Action, token: String, entry: MonthEntry, done: @escaping (Bool) -> Void) {
+        guard let connection else {
+            done(false)
+            return
+        }
+        perform(Request(provider: connection.provider, action: action, month_token: token, entry: entry)) { result in
+            if result.error == nil { refreshMenu(connection.wrapper) }
+            done(result.error == nil)
+        }
     }
 
     private func dirty(_ row: Payment) -> Bool {
@@ -214,12 +339,13 @@ final class ConverterModel: ObservableObject {
         error = nil
         Task {
             let result = await Task.detached { try? invoke(connection, request) }.value
-            if let result, result.version == 1 {
+            if let result, result.version == 2 {
                 snapshot = result
-                error = result.error
+                windowTitle = text("Conversor de pagamentos", "Payment converter")
+                error = result.payment_tracked == true ? "tracked" : result.error
                 completion(result)
             } else {
-                error = "state"
+                error = recordsMonth(request.action) ? "month-unknown" : "state"
             }
             busy = false
         }
@@ -234,6 +360,21 @@ final class ConverterModel: ObservableObject {
         let locale = Locale(identifier: portuguese ? "pt_BR" : "en_US")
         let amount = (Decimal(saved.cents) / 100).formatted(.number.precision(.fractionLength(2)).locale(locale))
         return Payment(id: id, name: saved.name ?? "", amount: amount, saved: saved)
+    }
+}
+
+enum OptionalCents {
+    case blank
+    case value(Int64)
+    case invalid
+}
+
+private func recordsMonth(_ action: Action) -> Bool {
+    switch action {
+    case .resetMonth, .createEntry, .editEntry, .removeEntry, .settleMonth, .splitPrior:
+        return true
+    default:
+        return false
     }
 }
 

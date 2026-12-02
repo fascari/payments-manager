@@ -2,7 +2,7 @@ import AppKit
 
 import SwiftUI
 
-private let initialWindowHeight: CGFloat = 790
+private let initialWindowHeight: CGFloat = 650
 
 @main
 struct ConverterApp: App {
@@ -12,11 +12,16 @@ struct ConverterApp: App {
     var body: some Scene {
         WindowGroup("Payment converter") {
             ConverterView(draft: model)
-                .frame(minWidth: 660, idealWidth: 730, minHeight: 610)
+                .frame(minWidth: 620, idealWidth: 700, minHeight: 520)
                 .background(ConverterWindowSizing())
                 .task {
                     lifecycle.model = model
                     model.load()
+                }
+                .onChange(of: model.windowTitle) { title in
+                    for window in NSApp.windows {
+                        window.title = title
+                    }
                 }
                 .onOpenURL { url in model.select(url) }
         }
@@ -32,6 +37,8 @@ private struct ConverterWindowSizing: NSViewRepresentable {
 }
 
 private final class ConverterWindowSizingView: NSView {
+    private var appliedInitialSize = false
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         let center = NotificationCenter.default
@@ -50,7 +57,8 @@ private final class ConverterWindowSizingView: NSView {
               !window.styleMask.contains(.fullScreen) else { return }
         let visible = screen.visibleFrame
         var frame = window.frame
-        let height = min(max(initialWindowHeight, frame.height), visible.height)
+        let height = min(appliedInitialSize ? frame.height : initialWindowHeight, visible.height)
+        appliedInitialSize = true
         guard height != frame.height else { return }
         frame.origin.y = max(visible.minY, min(frame.maxY - height, visible.maxY - height))
         frame.size.height = height

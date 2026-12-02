@@ -17,6 +17,13 @@ enum KeypadTarget: Identifiable {
 
 @MainActor
 struct ConverterView: View {
+    private enum Section: Hashable {
+        case month
+        case history
+        case settings
+        case simulation
+    }
+
     private enum Field: Hashable {
         case name(UUID)
         case amount(UUID)
@@ -29,6 +36,7 @@ struct ConverterView: View {
     }
     @ObservedObject var draft: ConverterModel
     @FocusState private var focusedField: Field?
+    @StateObject private var sectionSelection = SectionSelection()
 
     private let accent = Color(red: 0.03, green: 0.48, blue: 0.43)
 
@@ -44,34 +52,53 @@ struct ConverterView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                heading
-                summary
-                paymentEditor
-                manualVETEditor
-                simulationEditor
-                if let error = draft.error {
+        VStack(alignment: .leading, spacing: 14) {
+            heading
+            summary
+            if let error = draft.error {
+                HStack(spacing: 10) {
                     Text(errorMessage(error)).font(.footnote).foregroundColor(.orange)
+                    if error == "month-conflict" || error == "month-unknown" || error == "entry-conflict" || error == "entry-not-found" {
+                        Button(draft.text("Recarregar saques", "Reload withdrawals")) { draft.syncMonth() }
+                    }
                     if error == "conflict" {
-                        Button(draft.text("Descartar edições e recarregar", "Discard edits and reload")) { draft.reload() }
+                        Button(draft.text("Descartar e recarregar", "Discard and reload")) { draft.reload() }
                     }
                 }
-                Text(draft.text("A taxa de referência pode diferir da taxa no momento do saque.",
-                                "The reference rate may differ from the rate at withdrawal."))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
             }
-            .padding(28)
+            Picker(draft.text("Seção", "Section"), selection: $sectionSelection.selected) {
+                if !draft.ready || showsMonthlySection {
+                    Text(draft.text("Este mês", "This month")).tag(Section.month)
+                    Text(draft.text("Histórico", "History")).tag(Section.history)
+                }
+                Text(draft.text("Ajustes", "Settings")).tag(Section.settings)
+                Text(draft.text("Simulação", "Simulation")).tag(Section.simulation)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .accessibilityLabel(draft.text("Seção", "Section"))
+            sectionContent
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
+        .padding(18)
+        .frame(minWidth: 620, idealWidth: 700, minHeight: 520)
         .background(Color(nsColor: .windowBackgroundColor))
         .tint(accent)
         .sheet(item: $draft.keypad) { target in
-            NumericKeypad(value: keypadValue(target), portuguese: draft.portuguese, normalize: draft.keypadText) {
+            NumericKeypad(
+                value: keypadValue(target),
+                portuguese: draft.portuguese,
+                title: draft.text("Teclado numérico", "Numeric keypad"),
+                clearTitle: draft.text("Limpar", "Clear"),
+                doneTitle: draft.text("Concluir", "Done"),
+                valuePrefix: draft.text("Valor: ", "Amount: "),
+                deleteLabel: draft.text("Apagar último caractere", "Delete the last character"),
+                normalize: draft.keypadText
+            ) {
                 draft.keypad = nil
                 if case .payment(let id) = target { draft.save(id) }
             }
-                .tint(accent)
+            .tint(accent)
         }
         .onChange(of: focusedField) { new in
             if let old = previousFocus.field, old.payment != new?.payment, draft.keypad == nil {
@@ -79,9 +106,16 @@ struct ConverterView: View {
             }
             previousFocus.field = new
         }
+        .onChange(of: draft.providerName) { _ in
+            sectionSelection.selected = showsMonthlySection ? .month : .settings
+        }
         .onAppear {
             NSApp.setActivationPolicy(.regular)
             NSApp.activate(ignoringOtherApps: true)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in draft.syncMonth() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            draft.syncMonth()
         }
     }
 
@@ -91,25 +125,31 @@ struct ConverterView: View {
         var field: Field?
     }
 
+    private final class SectionSelection: ObservableObject {
+        @Published var selected = Section.month
+    }
+
     private var heading: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 5) {
-                Text(draft.text("Conversor de pagamentos", "Payment converter")).font(.largeTitle.bold())
-                Text("\(draft.providerName)  ·  \(draft.currency) → BRL")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
+        HStack(alignment: .firstTextBaseline) {
+            Text(draft.text("Conversor de pagamentos", "Payment converter"))
+                .font(.title2.bold())
             Spacer()
+            Text("\(draft.providerName)  ·  \(draft.paymentCurrency) → BRL")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
         }
     }
 
     private var summary: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(draft.text("Total mensal estimado", "Estimated monthly total")).font(.subheadline.weight(.medium))
-                    Text(total.map(money) ?? "—")
-                        .font(.system(size: 40, weight: .semibold, design: .rounded))
+                    if let month = draft.monthly {
+                        Text(monthTitle(month.month)).font(.headline)
+                    }
+                    Text(estimateLabel).font(.subheadline.weight(.medium))
+                    Text(estimate.map(money) ?? "—")
+                        .font(.system(size: 30, weight: .semibold, design: .rounded))
                         .monospacedDigit()
                 }
                 Spacer()
@@ -117,6 +157,17 @@ struct ConverterView: View {
                     .buttonStyle(.bordered)
                     .tint(.white)
                     .disabled(!draft.ready || draft.busy)
+            }
+            if let month = draft.monthly {
+                HStack(alignment: .top) {
+                    monthFigure(draft.text("Total sacado neste mês", "Withdrawn this month"), dollars(monthWithdrawn(month)))
+                    monthFigure(draft.text("BRL recebido informado", "Recorded BRL proceeds"), monthProceeds(month))
+                }
+                if month.rows.contains(where: \.lacksBRL) {
+                    Text(draft.text("Há saque sem BRL informado.", "A withdrawal has no BRL amount."))
+                        .font(.caption)
+                        .foregroundStyle(.yellow)
+                }
             }
             Divider().overlay(.white.opacity(0.25))
             HStack(alignment: .top, spacing: 32) {
@@ -127,12 +178,12 @@ struct ConverterView: View {
                     VStack(alignment: .trailing, spacing: 4) {
                         Text(draft.stale ? draft.text("Cotação desatualizada", "Rate is out of date") :
                              draft.text("Última consulta", "Last checked"))
-                        Text(checked.formatted(date: .abbreviated, time: .shortened))
+                        Text(checked.formatted(.dateTime.day().month(.abbreviated).year().hour().minute().locale(language)))
                     }.font(.caption)
                 }
             }
         }
-        .padding(22)
+        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .foregroundStyle(.white)
         .background(
@@ -142,6 +193,112 @@ struct ConverterView: View {
             ),
             in: RoundedRectangle(cornerRadius: 18)
         )
+    }
+
+    @ViewBuilder
+    private var sectionContent: some View {
+        switch sectionSelection.selected {
+        case .month:
+            monthSection
+        case .history:
+            HistoryView(draft: draft)
+        case .settings:
+            paymentsSection
+        case .simulation:
+            simulationSection
+        }
+    }
+
+    private var monthSection: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                MonthlyView(draft: draft)
+                Text(draft.text("A cotação é uma referência e pode diferir da taxa no saque.",
+                                "The quote is a reference and may differ from the withdrawal rate."))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 12)
+            .padding(.horizontal, 8)
+        }
+    }
+
+    private var paymentsSection: some View {
+        ScrollView {
+            paymentEditor
+                .padding(.vertical, 12)
+                .padding(.horizontal, 8)
+        }
+    }
+
+    private var simulationSection: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                simulationEditor
+                manualVETEditor
+            }
+            .padding(.vertical, 12)
+            .padding(.horizontal, 8)
+        }
+    }
+
+    private var estimateLabel: String {
+        if draft.monthly != nil || draft.monthlyUnavailable {
+            return draft.text("Restante estimado do mês", "Estimated remainder for the month")
+        }
+        return draft.text("Total mensal estimado", "Estimated monthly total")
+    }
+
+    private var estimate: Decimal? {
+        if let monthly = draft.monthly { return monthly.estimate.map { Decimal($0) / 100 } }
+        if draft.monthlyUnavailable { return nil }
+        return total
+    }
+
+    private var showsMonthlySection: Bool {
+        draft.monthly != nil || draft.monthlyUnavailable || draft.trackingUnavailable
+    }
+
+    private func monthTitle(_ month: String) -> String {
+        guard month.count == 7, let year = Int(month.prefix(4)), let value = Int(month.suffix(2)) else { return month }
+        var components = DateComponents()
+        components.calendar = Calendar(identifier: .gregorian)
+        components.year = year
+        components.month = value
+        components.day = 1
+        guard let date = components.date else { return month }
+        return date.formatted(.dateTime.month(.wide).year().locale(language))
+    }
+
+    private func monthWithdrawn(_ month: MonthlySummary) -> Int64 {
+        month.rows.reduce(Int64.zero) { partial, entry in
+            let (sum, overflow) = partial.addingReportingOverflow(entry.usd)
+            return overflow ? Int64.max : sum
+        }
+    }
+
+    private func monthProceeds(_ month: MonthlySummary) -> String {
+        let known = month.rows.compactMap(\.brl)
+        guard !known.isEmpty else { return "—" }
+        let total = known.reduce(Int64.zero) { partial, value in
+            let (sum, overflow) = partial.addingReportingOverflow(value)
+            return overflow ? Int64.max : sum
+        }
+        return money(Decimal(total) / 100)
+    }
+
+    private func dollars(_ cents: Int64) -> String {
+        (Decimal(cents) / 100).formatted(.number.precision(.fractionLength(2)).locale(language)) + " USD"
+    }
+
+    private func monthFigure(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.caption).opacity(0.9)
+            Text(value).font(.title3.bold()).monospacedDigit()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(title + ", " + value)
     }
 
     private func rateLabel(_ label: String, value: Decimal?, unit: String) -> some View {
@@ -170,7 +327,7 @@ struct ConverterView: View {
             VStack(spacing: 10) {
                 HStack {
                     columnTitle(draft.text("Nome (opcional)", "Name (optional)")).frame(maxWidth: .infinity, alignment: .leading)
-                    columnTitle(draft.text("Valor em", "Amount in") + " " + draft.currency).frame(width: 135, alignment: .leading)
+                    columnTitle(draft.text("Valor em", "Amount in") + " " + draft.paymentCurrency).frame(width: 135, alignment: .leading)
                     columnTitle(draft.text("Estimativa em BRL", "Estimate in BRL")).frame(width: 146, alignment: .trailing)
                     Color.clear.frame(width: 27, height: 1)
                 }
@@ -186,7 +343,7 @@ struct ConverterView: View {
                                 .onSubmit { draft.save(payment.id) }
                             keypadButton(
                                 .payment(payment.id),
-                                label: "Teclado do pagamento \(index + 1)"
+                                label: draft.text("Teclado do pagamento \(index + 1)", "Keypad for payment \(index + 1)")
                             )
                         }
                         .frame(width: 135)
@@ -221,9 +378,7 @@ struct ConverterView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .padding(15)
-            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
-            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.quaternary) }
+            .converterCard(padding: 15)
         }
         .disabled(!draft.ready || draft.busy)
     }
@@ -239,25 +394,23 @@ struct ConverterView: View {
                 HStack(spacing: 4) {
                     TextField("0,00", text: $draft.simulation)
                         .textFieldStyle(.roundedBorder)
-                        .accessibilityLabel("Valor da simulação avulsa em USDC")
+                        .accessibilityLabel(draft.text("Valor da simulação em ", "Simulation amount in ") + draft.paymentCurrency)
                         .onChange(of: draft.simulation) { [previous = draft.simulation] text in
                             let amount = text.trimmingCharacters(in: .whitespaces)
                             if amount.rangeOfCharacter(from: CharacterSet(charactersIn: "0123456789.,").inverted) != nil {
                                 draft.simulation = previous
                             }
                         }
-                    keypadButton(.simulation, label: "Teclado da simulação")
+                    keypadButton(.simulation, label: draft.text("Teclado da simulação", "Simulation keypad"))
                 }
                 .frame(width: 135)
-                Text(draft.currency).foregroundStyle(.secondary)
+                Text(draft.paymentCurrency).foregroundStyle(.secondary)
                 Image(systemName: "arrow.right").foregroundStyle(.secondary)
                 Text(output(draft.simulation))
                     .font(.title3.weight(.semibold).monospacedDigit())
                 Spacer()
             }
-            .padding(15)
-            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
-            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.quaternary) }
+            .converterCard(padding: 15)
         }
     }
 
@@ -289,9 +442,7 @@ struct ConverterView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
-        .padding(15)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
-        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.quaternary) }
+        .converterCard(padding: 15)
     }
 
     private func columnTitle(_ title: String) -> Text {
@@ -340,7 +491,7 @@ struct ConverterView: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(.primary)
-        .help("Abrir teclado numérico")
+        .help(draft.text("Abrir teclado numérico", "Open numeric keypad"))
         .accessibilityLabel(label)
     }
 
@@ -363,13 +514,38 @@ struct ConverterView: View {
     }
 
     private func errorMessage(_ error: String) -> String {
-        switch error {
-        case "rate": return draft.text("Falha ao consultar a cotação.", "Could not update the rate.")
-        case "conflict": return draft.text("O pagamento mudou em outra janela.", "The payment changed in another window.")
-        case "pending": return draft.text("Conclua as edições antes de trocar de provedor.", "Finish editing before switching providers.")
-        case "invalid": return draft.text("Confira o nome e o valor do pagamento.", "Check the payment name and amount.")
-        default: return draft.text("Não foi possível acessar o estado do plugin.", "Could not access plugin state.")
-        }
+        converterError(draft, error)
+    }
+}
+
+@MainActor
+func converterError(_ draft: ConverterModel, _ error: String) -> String {
+    switch error {
+    case "rate": return draft.text("Falha ao consultar a cotação.", "Could not update the rate.")
+    case "conflict": return draft.text("O pagamento mudou em outra janela.", "The payment changed in another window.")
+    case "tracked": return draft.text("Limpe os saques deste pagamento antes de alterar o valor ou removê-lo.", "Clear this payment's withdrawals before changing its amount or removing it.")
+    case "month-conflict": return draft.text("Os saques do mês mudaram. Confira os valores antes de tentar novamente.", "Monthly withdrawals changed. Check the values before trying again.")
+    case "month-unknown": return draft.text("Não foi possível confirmar a alteração. Recarregue e confira os valores antes de tentar novamente.", "The change could not be confirmed. Reload and check the values before trying again.")
+    case "invalid-withdrawal": return draft.text("Confira os valores do saque.", "Check the withdrawal amounts.")
+    case "withdrawal-limit": return draft.text("O saque passa do restante do mês.", "The withdrawal exceeds the remaining amount for the month.")
+    case "withdrawal-settled": return draft.text("Este pagamento já foi quitado neste mês.", "This payment is already settled this month.")
+    case "entry-conflict": return draft.text("Este saque já foi registrado com outro valor. Recarregue antes de tentar de novo.", "This withdrawal was already recorded with different values. Reload before trying again.")
+    case "entry-not-found": return draft.text("O saque não está mais neste mês.", "That withdrawal is no longer in this month.")
+    case "install-in-progress": return draft.text("A atualização dos saques ainda não terminou. Tente de novo em instantes.", "The withdrawal update is not finished yet. Try again in a moment.")
+    case "version": return draft.text("O conversor e o plugin estão em versões diferentes.", "The converter and the plugin are different versions.")
+    case "pending": return draft.text("Conclua as edições antes de trocar de provedor.", "Finish editing before switching providers.")
+    case "invalid": return draft.text("Confira o nome e o valor do pagamento.", "Check the payment name and amount.")
+    default: return draft.text("Não foi possível acessar o estado do plugin.", "Could not access plugin state.")
+    }
+}
+
+extension View {
+    func converterCard(padding: CGFloat = 12) -> some View {
+        self
+            .padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.quaternary) }
     }
 }
 
@@ -380,6 +556,11 @@ private final class KeypadEntry: ObservableObject {
 private struct NumericKeypad: View {
     @Binding var value: String
     let portuguese: Bool
+    let title: String
+    let clearTitle: String
+    let doneTitle: String
+    let valuePrefix: String
+    let deleteLabel: String
     let normalize: (String) -> String
     let finish: () -> Void
     @StateObject private var entry = KeypadEntry()
@@ -393,14 +574,14 @@ private struct NumericKeypad: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(portuguese ? "Teclado numérico" : "Numeric keypad").font(.headline)
+            Text(title).font(.headline)
             Text(value.isEmpty ? "0" : value)
                 .font(.title2.monospacedDigit())
                 .padding(.horizontal, 6)
                 .background(entry.replacesValue && !value.isEmpty ? Color.accentColor.opacity(0.25) : .clear)
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .lineLimit(1)
-                .accessibilityLabel("Valor: \(value)")
+                .accessibilityLabel(valuePrefix + (value.isEmpty ? "0" : value))
             ForEach(rows, id: \.self) { row in
                 HStack(spacing: 6) {
                     ForEach(row, id: \.self) { key in
@@ -412,19 +593,19 @@ private struct NumericKeypad: View {
                         }
                         .buttonStyle(.bordered)
                         .tint(Color.primary)
-                        .accessibilityLabel(key == "⌫" ? "Apagar último caractere" : key)
+                        .accessibilityLabel(key == "⌫" ? deleteLabel : key)
                     }
                 }
             }
             HStack {
-                Button(portuguese ? "Limpar" : "Clear") {
+                Button(clearTitle) {
                     value = ""
                     entry.replacesValue = false
                 }
                     .foregroundColor(.primary)
                     .tint(Color.primary)
                 Spacer()
-                Button(portuguese ? "Concluir" : "Done", action: finish)
+                Button(doneTitle, action: finish)
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
             }
