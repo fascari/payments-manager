@@ -20,9 +20,10 @@ type (
 		CacheDir  string
 	}
 	Service struct {
-		Store Store
-		Now   func() time.Time
-		Fetch func(context.Context) (string, error)
+		Store        Store
+		Now          func() time.Time
+		Fetch        func(context.Context) (string, error)
+		TrackMonthly bool
 	}
 	CachedRate struct {
 		Rate      string    `json:"rate"`

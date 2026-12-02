@@ -53,14 +53,17 @@ func (s Store) ReadPayments() (Payments, error) {
 	return list, err
 }
 
-func (s Store) updatePayment(change Change) (uint64, error) {
-	path := filepath.Join(s.ConfigDir, paymentsFile)
-	lock, err := filelock.Lock(path + ".lock")
+func (s Store) lockPayments() (*os.File, error) {
+	return filelock.Lock(filepath.Join(s.ConfigDir, paymentsFile+".lock"))
+}
+
+func (s Service) updatePayment(change Change) (uint64, error) {
+	lock, err := s.Store.lockPayments()
 	if err != nil {
 		return 0, err
 	}
 	defer func() { _ = lock.Close() }()
-	list, err := s.ReadPayments()
+	list, err := s.Store.ReadPayments()
 	if err != nil {
 		return 0, err
 	}
@@ -72,18 +75,35 @@ func (s Store) updatePayment(change Change) (uint64, error) {
 	if err := list.apply(change); err != nil {
 		return 0, err
 	}
+	if err := s.checkTrackedPayment(change); err != nil {
+		return 0, err
+	}
 	if !change.Remove {
-		if err := list.validateTotal(s.ReadRate().Rate); err != nil {
+		if err := list.validateTotal(s.Store.ReadRate().Rate); err != nil {
 			return 0, err
 		}
 	}
-	if err := jsonfile.Write(path, list); err != nil {
+	if err := jsonfile.Write(filepath.Join(s.Store.ConfigDir, paymentsFile), list); err != nil {
 		return 0, err
 	}
 	if change.Before.ID == 0 {
 		return list.LastID, nil
 	}
 	return change.Before.ID, nil
+}
+
+func (s Service) checkTrackedPayment(change Change) error {
+	if !s.TrackMonthly || change.Before.ID == 0 || (!change.Remove && change.Before.Cents == change.After.Cents) {
+		return nil
+	}
+	month, err := s.readMonth()
+	if err != nil {
+		return err
+	}
+	if month.tracks(change.Before.ID) {
+		return ErrPaymentTracked
+	}
+	return nil
 }
 
 func (l *Payments) validateTotal(rate string) error {

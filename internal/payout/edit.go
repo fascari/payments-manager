@@ -20,14 +20,17 @@ func (s Service) EditPayment(edit PaymentEdit) (uint64, error) {
 		if edit.Before.ID == 0 {
 			return 0, ErrInvalidPayment
 		}
-		return s.Store.updatePayment(Change{Before: edit.Before, Remove: true})
+		return s.updatePayment(Change{
+			Before: edit.Before,
+			Remove: true,
+		})
 	}
 	name := strings.TrimSpace(edit.Name)
 	cents, err := ParseAmount(edit.Amount)
 	if err != nil || !ValidPaymentName(name) {
 		return 0, ErrInvalidPayment
 	}
-	return s.Store.updatePayment(Change{
+	return s.updatePayment(Change{
 		Before: edit.Before,
 		After:  Payment{Name: name, Cents: cents, RequestID: edit.RequestID},
 	})
