@@ -8,7 +8,7 @@ See the [shared engineering rules in `fascari/ai-config`](https://github.com/fas
 
 The project started from the `cli-simple` variant of the Go scaffold in [`fascari/scaffold-templates`](https://github.com/fascari/scaffold-templates).
 
-- Keep `cmd/main.go` limited to startup, configuration, and dependency wiring. Put command dispatch and the refresh flow in `internal/cli`, and keep quote fetching, alerts, localization, and menu rendering in their own packages under `internal/`.
+- Keep `cmd/main.go` limited to startup, configuration, and dependency wiring. Put command dispatch and the refresh flow in `internal/cli`, and keep quote fetching, alerts, localization, menu rendering, and payout state in their own packages under `internal/`.
 - Follow the Go version pinned in `mise.toml`. Prefer the standard library, reuse existing code, and avoid abstractions that only rename a single operation.
 - Prefer early returns over `else`. Keep function signatures to three parameters. If more inputs are needed, group related inputs in a named struct.
 - In Go, prefer guard clauses for validation. Use a `switch` when it clarifies a type assertion or dispatch on a single typed value, such as a menu action.
@@ -21,7 +21,7 @@ The project started from the `cli-simple` variant of the Go scaffold in [`fascar
 ## Compatibility
 
 - Keep shell scripts compatible with the macOS system Bash 3.2.
-- Preserve existing alert, language, interval, and cache formats across updates. The installer generates the `usdbrl.<interval>.sh` wrapper that SwiftBar uses for metadata and menu actions.
+- Preserve existing alert, language, interval, cache, payment, monthly withdrawal, and monthly history formats across updates. The installer generates the `usdbrl.<interval>.sh` wrapper that SwiftBar uses for metadata and menu actions.
 - Keep installer and release support for macOS arm64 and amd64.
 
 ## Validation

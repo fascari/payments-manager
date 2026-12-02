@@ -81,10 +81,28 @@ The target typed in the dialog and the notification text reach AppleScript as `o
 ## Privacy
 
 Requests carry the URL, an `Accept` header and the user agent `usdbrl-swiftbar/1.0`. No cookies, credentials or computer identifiers are sent beyond the IP address that any connection exposes.
-## Higlobe monthly estimate
 
-Payment estimates live in `internal/payout`. The root package owns calculations and local state. `provider` fetches rates, and `desktop` serves the app's local protocol and contains its SwiftUI sources. `internal/menu` owns the provider submenu and menu-bar summary. The main plugin supplies the market quote and dispatches commands to the payout feature.
+## Higlobe withdrawals
 
-Choose **Higlobe → USD-BRL Payments** to edit monthly payments and try one-off amounts. Each payment has a USDC amount and an optional name. The calculator icon opens an on-screen numeric keypad. Changes to a valid payment save when you leave its row or press Return. **Show in menu bar → Higlobe · USDC/BRL** displays the effective rate and adds the estimated BRL total when you have saved payments. Switch back to **USD/BRL rate** at any time without deleting the payments.
+Payment estimates, the current month, and local history live in `internal/payout`. The root package owns the calculations and the saved month. `provider` fetches rates, `desktop` serves the converter protocol and contains the SwiftUI sources, and `internal/menu` owns the provider submenu and the menu-bar summary. The plugin supplies the market quote and dispatches commands.
 
-While **Higlobe · USDC/BRL** is selected, SwiftBar updates the rate at the configured refresh interval. Choose **Update rate** in the converter to check immediately. The request uses a fixed sample amount. The plugin keeps your names and individual amounts on this Mac and uses the returned rate to calculate your estimates locally. SwiftBar's debug output can include the aggregate shown in the bar. The bar marks the estimate as stale after an hour or a failed update. The public calculator rate can differ from the rate your account offers at withdrawal.
+Higlobe state stays on this Mac.
+
+- Recurring payments are `~/Library/Application Support/usdbrl-swiftbar/higlobe/payments.json`.
+- The current month is `monthly-withdrawals.json` in that same directory.
+- Closed months are `monthly-history.json` in that same directory.
+- The rate cache is `~/Library/Caches/usdbrl-swiftbar/higlobe/rate.json`.
+
+Choose **Show in menu bar**, then **Higlobe · USDC/BRL**, to show the effective rate. With saved payments, the bar also shows the estimated BRL still left to withdraw this month. A settled payment is left out of that estimate. When nothing is left, the bar shows ≈ R$ 0.00. **Hide total from menu bar** masks the amount. Switching back to **USD/BRL rate** does not delete payments or withdrawals.
+
+**Higlobe**, then **USD-BRL Payments**, opens the converter in the plugin language.
+
+**This month** lists each withdrawal. A row has a date, a USD amount, and an optional BRL amount. A row without BRL is marked on the month. Data saved before rows existed stays as **Prior balance**, and the update does not invent a date. **Split withdrawal** separates a dated amount from that balance. The monthly limit blocks a new withdrawal above what is left, and a smaller edit or a removal still works. **Settle this month** closes one payment. **Clear month** copies that month into **History** and empties the current month. Recurring amounts stay. When the calendar month changes, the previous month is archived the same way.
+
+**History** lists those closed months from the local history file. That file is not sent off this Mac.
+
+**Settings** edits the recurring payments. Each payment has an optional name and a USDC amount. The calculator icon opens an on-screen keypad. A valid change saves when you leave the row or press Return.
+
+**Simulation** tries one-off amounts at the checked rate or at a rate you type.
+
+While **Higlobe · USDC/BRL** is selected, SwiftBar updates the rate on the plugin interval. **Update rate** checks immediately. That request posts a fixed sample amount and the country, not the saved payments or withdrawals. Estimates are calculated on this Mac. SwiftBar's debug output can include the amount shown in the bar. The bar marks the rate stale after an hour or a failed update. The public calculator rate can differ from the rate an account offers at withdrawal.

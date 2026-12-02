@@ -6,7 +6,7 @@ Bug reports, documentation fixes, and code contributions are welcome. Keep discu
 
 Search the [issues](https://github.com/fascari/swiftbar-usdbrl/issues) before opening a new one. Include the plugin version or build from **About**, your macOS and SwiftBar versions, and whether your Mac is Apple Silicon or Intel. Describe how to reproduce the issue and what you expected to happen. Share only relevant output and remove personal paths or other private information.
 
-Open an issue to discuss changes to the installer, saved settings, quote sources, or menu behavior before starting a large change.
+Open an issue to discuss changes to the installer, saved settings, monthly records, quote sources, or menu behavior before starting a large change.
 
 ## Build and test locally
 
