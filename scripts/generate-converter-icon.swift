@@ -1,49 +1,35 @@
 import AppKit
 
 let size = 1024
-let image = NSImage(size: NSSize(width: size, height: size))
+let canvas = NSRect(x: 0, y: 0, width: size, height: size)
+let image = NSImage(size: canvas.size)
 image.lockFocus()
 
-let bounds = NSRect(x: 0, y: 0, width: size, height: size)
-let background = NSBezierPath(roundedRect: bounds.insetBy(dx: 24, dy: 24), xRadius: 220, yRadius: 220)
-let gradient = NSGradient(
-    starting: NSColor(calibratedRed: 0.04, green: 0.18, blue: 0.27, alpha: 1),
-    ending: NSColor(calibratedRed: 0.03, green: 0.39, blue: 0.37, alpha: 1)
-)!
-gradient.draw(in: background, angle: 135)
+NSColor(srgbRed: 125.0 / 255, green: 206.0 / 255, blue: 196.0 / 255, alpha: 1).setFill()
+canvas.fill()
 
-func drawCoin(_ rect: NSRect, color: NSColor, label: String, fontSize: CGFloat) {
-    let shadow = NSShadow()
-    shadow.shadowColor = NSColor.black.withAlphaComponent(0.25)
-    shadow.shadowBlurRadius = 26
-    shadow.shadowOffset = NSSize(width: 0, height: -12)
-    NSGraphicsContext.saveGraphicsState()
-    shadow.set()
-    color.setFill()
-    NSBezierPath(ovalIn: rect).fill()
-    NSGraphicsContext.restoreGraphicsState()
+let ink = NSColor(srgbRed: 28.0 / 255, green: 25.0 / 255, blue: 23.0 / 255, alpha: 1)
 
-    let text = NSAttributedString(string: label, attributes: [
-        .font: NSFont.systemFont(ofSize: fontSize, weight: .bold),
-        .foregroundColor: NSColor.white,
-    ])
-    let textSize = text.size()
-    text.draw(at: NSPoint(x: rect.midX - textSize.width / 2, y: rect.midY - textSize.height / 2))
+func rounded(_ points: CGFloat, _ weight: NSFont.Weight) -> NSFont {
+    let base = NSFont.systemFont(ofSize: points, weight: weight)
+    guard let descriptor = base.fontDescriptor.withDesign(.rounded),
+          let font = NSFont(descriptor: descriptor, size: points) else {
+        return base
+    }
+    return font
 }
 
-drawCoin(NSRect(x: 115, y: 427, width: 390, height: 390),
-         color: NSColor(calibratedRed: 0.19, green: 0.43, blue: 0.79, alpha: 1),
-         label: "$", fontSize: 255)
-drawCoin(NSRect(x: 519, y: 207, width: 390, height: 390),
-         color: NSColor(calibratedRed: 0.05, green: 0.65, blue: 0.48, alpha: 1),
-         label: "R$", fontSize: 165)
+func draw(_ label: String, points: CGFloat, weight: NSFont.Weight, color: NSColor, center: NSPoint) {
+    let text = NSAttributedString(string: label, attributes: [
+        .font: rounded(points, weight),
+        .foregroundColor: color,
+    ])
+    let box = text.size()
+    text.draw(at: NSPoint(x: center.x - box.width / 2, y: center.y - box.height / 2))
+}
 
-let arrow = NSAttributedString(string: "↔", attributes: [
-    .font: NSFont.systemFont(ofSize: 155, weight: .bold),
-    .foregroundColor: NSColor.white.withAlphaComponent(0.95),
-])
-let arrowSize = arrow.size()
-arrow.draw(at: NSPoint(x: 512 - arrowSize.width / 2, y: 492 - arrowSize.height / 2))
+draw("$", points: 188, weight: .bold, color: ink.withAlphaComponent(0.62), center: NSPoint(x: 512, y: 655))
+draw("R$", points: 400, weight: .bold, color: ink, center: NSPoint(x: 512, y: 430))
 
 image.unlockFocus()
 guard
