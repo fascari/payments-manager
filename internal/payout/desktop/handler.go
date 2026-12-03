@@ -66,6 +66,8 @@ func apply(ctx context.Context, service payout.Service, req request) (uint64, Co
 		return 0, applyEntry(service, req)
 	case SettleMonth:
 		return 0, applySettlement(service, req)
+	case SetReceipt:
+		return 0, applyReceipt(service, req)
 	case SplitPrior:
 		return 0, applyPriorSplit(service, req)
 	case Migrate, CommitInstall:
@@ -77,7 +79,7 @@ func apply(ctx context.Context, service payout.Service, req request) (uint64, Co
 
 func recordsMonth(action Action) bool {
 	switch action {
-	case SaveMonth, ResetMonth, CreateEntry, EditEntry, RemoveEntry, SettleMonth, SplitPrior:
+	case SaveMonth, ResetMonth, CreateEntry, EditEntry, RemoveEntry, SettleMonth, SetReceipt, SplitPrior:
 		return true
 	default:
 		return false
@@ -160,6 +162,15 @@ func applySettlement(service payout.Service, req request) Code {
 	}))
 }
 
+func applyReceipt(service payout.Service, req request) Code {
+	if !service.TrackMonthly || req.MonthToken == "" || req.Payment.ID == 0 {
+		return Invalid
+	}
+	return monthCode(service.SetReceipt(payout.ReceiptRequest{
+		Token: req.MonthToken, PaymentID: req.Payment.ID, Date: req.Date,
+	}))
+}
+
 func applyPriorSplit(service payout.Service, req request) Code {
 	if !service.TrackMonthly || req.MonthToken == "" || req.PriorID == "" || req.Entry == nil {
 		return Invalid
@@ -203,6 +214,10 @@ func monthCode(err error) Code {
 		return WithdrawalLimit
 	case errors.Is(err, payout.ErrWithdrawalSettled):
 		return WithdrawalSettled
+	case errors.Is(err, payout.ErrReceiptRequired):
+		return ReceiptRequired
+	case errors.Is(err, payout.ErrReceiptDate):
+		return ReceiptDate
 	case errors.Is(err, payout.ErrEntryConflict):
 		return EntryConflict
 	case errors.Is(err, payout.ErrEntryNotFound):

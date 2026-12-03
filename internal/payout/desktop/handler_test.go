@@ -83,7 +83,15 @@ func TestHandler_ShouldRecordAndEditEntry(t *testing.T) {
 	require.Empty(t, added.Error)
 	payment := added.Payments[0]
 	entry := payout.Entry{ID: datedProtocolID, PaymentID: payment.ID, USD: 400, MissingBRL: true}
-	create := request{Action: CreateEntry, MonthToken: added.Monthly.Token, Entry: new(entry)}
+	require.Equal(t, ReceiptRequired, call(request{
+		Action: CreateEntry, MonthToken: added.Monthly.Token, Entry: new(entry),
+	}).Error)
+	receipt := call(request{
+		Action: SetReceipt, MonthToken: added.Monthly.Token, Payment: payment, Date: protocolDate,
+	})
+	require.Empty(t, receipt.Error)
+	require.Equal(t, protocolDate, receipt.Monthly.Received[payment.ID])
+	create := request{Action: CreateEntry, MonthToken: receipt.Monthly.Token, Entry: new(entry)}
 	created := call(create)
 	require.Empty(t, created.Error)
 	require.Equal(t, created, call(create))
@@ -103,6 +111,10 @@ func TestHandler_ShouldReportUnknownOutcomeAfterCreate(t *testing.T) {
 	h, dir, call := handlerFixture(t)
 	added := call(request{Action: Add, Name: "SM", Amount: "10"})
 	require.Empty(t, added.Error)
+	receipt := call(request{
+		Action: SetReceipt, MonthToken: added.Monthly.Token, Payment: added.Payments[0], Date: protocolDate,
+	})
+	require.Empty(t, receipt.Error)
 	path := filepath.Join(dir, "payments.json")
 	backup := path + ".original"
 	h.Now = func() time.Time {
@@ -112,7 +124,7 @@ func TestHandler_ShouldReportUnknownOutcomeAfterCreate(t *testing.T) {
 	entry := payout.Entry{
 		ID: datedProtocolID, PaymentID: added.Payments[0].ID, USD: 100, MissingBRL: true,
 	}
-	create := request{Action: CreateEntry, MonthToken: added.Monthly.Token, Entry: new(entry)}
+	create := request{Action: CreateEntry, MonthToken: receipt.Monthly.Token, Entry: new(entry)}
 	require.Equal(t, MonthOutcomeUnknown, call(create).Error)
 	require.NoError(t, os.Rename(backup, path))
 	h.Now = func() time.Time { return time.Date(2026, 12, 2, 12, 0, 0, 0, time.Local) }

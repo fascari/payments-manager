@@ -33,6 +33,8 @@ var (
 	ErrMonthlyUnavailable = errors.New("monthly withdrawals unavailable")
 	ErrWithdrawalLimit    = errors.New("withdrawal exceeds monthly remainder")
 	ErrWithdrawalSettled  = errors.New("payment withdrawals are settled")
+	ErrReceiptRequired    = errors.New("receipt date is required")
+	ErrReceiptDate        = errors.New("withdrawal precedes receipt date")
 	ErrEntryConflict      = errors.New("withdrawal entry conflict")
 	ErrEntryNotFound      = errors.New("withdrawal entry not found")
 	ErrMonthlyInstalling  = errors.New("monthly installation in progress")
@@ -63,6 +65,7 @@ type (
 		Token       string                `json:"token"`
 		Entries     []Entry               `json:"entries,omitempty"`
 		Settled     map[uint64]bool       `json:"settled,omitempty"`
+		Received    map[uint64]string     `json:"received,omitempty"`
 		Withdrawals map[uint64]Withdrawal `json:"withdrawals,omitempty"`
 	}
 	MonthlySnapshot struct {
@@ -96,6 +99,11 @@ type (
 		Token     string
 		PaymentID uint64
 		Settled   bool
+	}
+	ReceiptRequest struct {
+		Token     string
+		PaymentID uint64
+		Date      string
 	}
 	SplitRequest struct {
 		Token   string
@@ -229,6 +237,7 @@ func (s Service) ChangeMonth(change MonthlyChange) error {
 			}
 			month.Entries = nil
 			month.Settled = nil
+			month.Received = nil
 			return true, nil
 		}
 		return month.applyWithdrawal(change, snapshot.Payments)
@@ -248,8 +257,8 @@ func (s Service) EditEntry(req EntryRequest) error {
 }
 
 func (s Service) RemoveEntry(req EntryRequest) error {
-	return s.commitMonth(req.Token, func(_ MonthlySnapshot, month *Month) (bool, error) {
-		return applyRemove(month, req.ID)
+	return s.commitMonth(req.Token, func(snapshot MonthlySnapshot, month *Month) (bool, error) {
+		return applyRemove(snapshot.Payments, month, req.ID)
 	})
 }
 
@@ -259,9 +268,15 @@ func (s Service) SettleMonth(req SettleRequest) error {
 	})
 }
 
+func (s Service) SetReceipt(req ReceiptRequest) error {
+	return s.commitMonth(req.Token, func(snapshot MonthlySnapshot, month *Month) (bool, error) {
+		return s.applyReceipt(snapshot, month, req)
+	})
+}
+
 func (s Service) SplitPrior(req SplitRequest) error {
 	return s.commitMonth(req.Token, func(snapshot MonthlySnapshot, month *Month) (bool, error) {
-		return applySplit(month, req, snapshot.Month.Month)
+		return applySplit(month, req, snapshot)
 	})
 }
 
@@ -385,6 +400,7 @@ func (s Service) commitMonth(token string, mutate func(MonthlySnapshot, *Month) 
 	month := snapshot.Month
 	month.Entries = slices.Clone(month.Entries)
 	month.Settled = maps.Clone(month.Settled)
+	month.Received = maps.Clone(month.Received)
 	month.Withdrawals = nil
 	changed, err := mutate(snapshot, &month)
 	if err != nil {
@@ -449,32 +465,74 @@ func applyCreate(snapshot MonthlySnapshot, month *Month, req EntryRequest, now t
 	if now.Format(monthFormat) != month.Month {
 		return false, ErrInvalidWithdrawal
 	}
-	payment, ok := paymentByID(snapshot.Payments, req.PaymentID)
-	if !ok {
-		return false, ErrPaymentChanged
-	}
-	if month.Settled[req.PaymentID] {
-		return false, ErrWithdrawalSettled
-	}
-	recorded, err := sumUSD(month.Entries, req.PaymentID)
+	req.Date = now.Format(time.DateOnly)
+	payment, err := acceptCreate(month, snapshot, req)
 	if err != nil {
 		return false, err
-	}
-	next, err := addCents(recorded, req.USD)
-	if err != nil {
-		return false, ErrInvalidWithdrawal
-	}
-	if next > payment.Cents {
-		return false, ErrWithdrawalLimit
 	}
 	month.Entries = append(month.Entries, Entry{
 		ID:         req.ID,
 		PaymentID:  req.PaymentID,
-		Date:       now.Format(time.DateOnly),
+		Date:       req.Date,
 		USD:        req.USD,
 		BRL:        req.BRL,
 		MissingBRL: req.MissingBRL,
 	})
+	if err := month.syncSettled(payment); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func acceptCreate(month *Month, snapshot MonthlySnapshot, req EntryRequest) (Payment, error) {
+	payment, ok := paymentByID(snapshot.Payments, req.PaymentID)
+	if !ok {
+		return Payment{}, ErrPaymentChanged
+	}
+	if month.Settled[req.PaymentID] {
+		return Payment{}, ErrWithdrawalSettled
+	}
+	recorded, err := sumUSD(month.Entries, req.PaymentID)
+	if err != nil {
+		return Payment{}, err
+	}
+	next, err := addCents(recorded, req.USD)
+	if err != nil {
+		return Payment{}, ErrInvalidWithdrawal
+	}
+	if next > payment.Cents {
+		return Payment{}, ErrWithdrawalLimit
+	}
+	if err := month.requireReceipt(req.PaymentID, req.Date); err != nil {
+		return Payment{}, err
+	}
+	return payment, nil
+}
+
+func (s Service) applyReceipt(snapshot MonthlySnapshot, month *Month, req ReceiptRequest) (bool, error) {
+	if _, ok := paymentByID(snapshot.Payments, req.PaymentID); !ok {
+		return false, ErrPaymentChanged
+	}
+	if req.Date == "" {
+		return clearReceipt(month, req.PaymentID)
+	}
+	if !validDay(req.Date) {
+		return false, ErrInvalidWithdrawal
+	}
+	today := s.Now().In(time.Local).Format(time.DateOnly)
+	if req.Date > today {
+		return false, ErrReceiptDate
+	}
+	if month.Received[req.PaymentID] == req.Date {
+		return false, nil
+	}
+	if err := receiptCovers(month.Entries, req.PaymentID, req.Date); err != nil {
+		return false, err
+	}
+	if month.Received == nil {
+		month.Received = make(map[uint64]string)
+	}
+	month.Received[req.PaymentID] = req.Date
 	return true, nil
 }
 
@@ -495,20 +553,33 @@ func applyEdit(snapshot MonthlySnapshot, month *Month, req EntryRequest) (bool, 
 	if !ok {
 		return false, ErrPaymentChanged
 	}
+	if !updated.Prior {
+		if err := month.datedOnOrAfterReceipt(updated.PaymentID, updated.Date); err != nil {
+			return false, err
+		}
+	}
 	if err := withinCap(month.Entries, payment, current.USD, updated.USD); err != nil {
 		return false, err
 	}
 	month.Entries[index] = updated
+	if err := month.syncSettled(payment); err != nil {
+		return false, err
+	}
 	return true, nil
 }
 
-func applyRemove(month *Month, id string) (bool, error) {
+func applyRemove(payments []Payment, month *Month, id string) (bool, error) {
 	index := entryIndex(month.Entries, id)
 	if index < 0 {
 		return false, ErrEntryNotFound
 	}
+	paymentID := month.Entries[index].PaymentID
 	month.Entries = slices.Delete(month.Entries, index, index+1)
-	return true, nil
+	payment, ok := paymentByID(payments, paymentID)
+	if !ok {
+		return true, nil
+	}
+	return true, month.syncSettled(payment)
 }
 
 func applySettle(snapshot MonthlySnapshot, month *Month, req SettleRequest) (bool, error) {
@@ -526,7 +597,8 @@ func applySettle(snapshot MonthlySnapshot, month *Month, req SettleRequest) (boo
 	return true, nil
 }
 
-func applySplit(month *Month, req SplitRequest, current string) (bool, error) {
+func applySplit(month *Month, req SplitRequest, snapshot MonthlySnapshot) (bool, error) {
+	current := snapshot.Month.Month
 	if index := entryIndex(month.Entries, req.EntryID); index >= 0 {
 		if matchesSplit(month.Entries[index], req) {
 			return false, nil
@@ -542,6 +614,10 @@ func applySplit(month *Month, req SplitRequest, current string) (bool, error) {
 	if index < 0 {
 		return false, ErrEntryNotFound
 	}
+	paymentID := month.Entries[index].PaymentID
+	if err := month.datedOnOrAfterReceipt(paymentID, req.Date); err != nil {
+		return false, err
+	}
 	updated, created, err := splitEntry(month.Entries[index], req)
 	if err != nil {
 		return false, err
@@ -552,7 +628,11 @@ func applySplit(month *Month, req SplitRequest, current string) (bool, error) {
 		month.Entries[index] = updated
 	}
 	month.Entries = append(month.Entries, created)
-	return true, nil
+	payment, ok := paymentByID(snapshot.Payments, paymentID)
+	if !ok {
+		return true, nil
+	}
+	return true, month.syncSettled(payment)
 }
 
 func splitEntry(prior Entry, req SplitRequest) (Entry, Entry, error) {
@@ -766,6 +846,15 @@ func (month *Month) validateEntries() error {
 			return errMonthlyFile
 		}
 	}
+	return month.validateReceived()
+}
+
+func (month *Month) validateReceived() error {
+	for id, date := range month.Received {
+		if id == 0 || !validDay(date) {
+			return errMonthlyFile
+		}
+	}
 	return nil
 }
 
@@ -844,6 +933,11 @@ func (month *Month) knownPayments(ids map[uint64]struct{}) error {
 			return fmt.Errorf("%w: withdrawal for unknown payment", errMonthlyFile)
 		}
 	}
+	for id := range month.Received {
+		if _, ok := ids[id]; !ok {
+			return fmt.Errorf("%w: withdrawal for unknown payment", errMonthlyFile)
+		}
+	}
 	return nil
 }
 
@@ -879,6 +973,9 @@ func (month *Month) tracks(id uint64) bool {
 	if month.Settled[id] {
 		return true
 	}
+	if _, ok := month.Received[id]; ok {
+		return true
+	}
 	if _, ok := month.Withdrawals[id]; ok {
 		return true
 	}
@@ -902,12 +999,13 @@ func (s Service) readHistory() ([]Month, error) {
 }
 
 func (s Service) archiveMonth(month Month) error {
-	if len(month.Entries) == 0 && len(month.Settled) == 0 {
+	if len(month.Entries) == 0 && len(month.Settled) == 0 && len(month.Received) == 0 {
 		return nil
 	}
 	stored := month
 	stored.Entries = slices.Clone(month.Entries)
 	stored.Settled = maps.Clone(month.Settled)
+	stored.Received = maps.Clone(month.Received)
 	stored.Withdrawals = nil
 	var file historyFile
 	path := filepath.Join(s.Store.ConfigDir, monthlyHistoryFile)
@@ -931,6 +1029,9 @@ func (s Service) writeMonth(month *Month) error {
 	}
 	if len(month.Entries) == 0 {
 		month.Entries = nil
+	}
+	if len(month.Received) == 0 {
+		month.Received = nil
 	}
 	if err := month.validate(); err != nil {
 		return err
@@ -987,6 +1088,67 @@ func backupMonthly(dir string) error {
 		return fmt.Errorf("backup monthly withdrawals: %w", err)
 	}
 	return nil
+}
+
+func (month *Month) syncSettled(payment Payment) error {
+	recorded, err := sumUSD(month.Entries, payment.ID)
+	if err != nil {
+		return err
+	}
+	switch {
+	case recorded == payment.Cents:
+		month.setSettled(payment.ID)
+	case recorded < payment.Cents:
+		delete(month.Settled, payment.ID)
+	}
+	return nil
+}
+
+func (month *Month) requireReceipt(id uint64, day string) error {
+	receipt, ok := month.Received[id]
+	if !ok || receipt == "" {
+		return ErrReceiptRequired
+	}
+	if day < receipt {
+		return ErrReceiptDate
+	}
+	return nil
+}
+
+func (month *Month) datedOnOrAfterReceipt(id uint64, day string) error {
+	receipt, ok := month.Received[id]
+	if !ok || receipt == "" || day >= receipt {
+		return nil
+	}
+	return ErrReceiptDate
+}
+
+func clearReceipt(month *Month, id uint64) (bool, error) {
+	if _, ok := month.Received[id]; !ok {
+		return false, nil
+	}
+	if slices.ContainsFunc(month.Entries, func(entry Entry) bool {
+		return entry.PaymentID == id
+	}) {
+		return false, ErrInvalidWithdrawal
+	}
+	delete(month.Received, id)
+	return true, nil
+}
+
+func receiptCovers(entries []Entry, id uint64, date string) error {
+	for _, entry := range entries {
+		if entry.PaymentID != id || entry.Prior || entry.Date >= date {
+			continue
+		}
+		return ErrReceiptDate
+	}
+	return nil
+}
+
+func validDay(date string) bool {
+	parsed, err := time.Parse(time.DateOnly, date)
+	return err == nil && parsed.Format(time.DateOnly) == date
 }
 
 func (month *Month) setSettled(id uint64) {

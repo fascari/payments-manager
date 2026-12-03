@@ -20,7 +20,9 @@ const (
 	savedTotalBRL       = savedDecemberBRL + savedPriorBRL
 	datedEntryID        = "00000000-0000-0000-0000-000000000002"
 	otherEntryID        = "00000000-0000-0000-0000-000000000003"
+	extraEntryID        = "00000000-0000-0000-0000-000000000004"
 	savedWithdrawalDate = "2026-12-02"
+	openMonth           = "2026-12"
 	openMonthDate       = "2026-12-15"
 )
 
@@ -260,7 +262,7 @@ func TestMonthly_ShouldKeepClosedMonthInLocalHistory(t *testing.T) {
 	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.Local)
 	service, id := monthlyPayment(t, now, "100")
 	service.Now = func() time.Time { return now }
-	snapshot := mustSnapshot(t, service)
+	snapshot := withReceipt(t, service, id, openMonthDate)
 	require.NoError(t, service.CreateEntry(EntryRequest{
 		Token: snapshot.Month.Token, ID: datedEntryID, PaymentID: id, USD: 1000, MissingBRL: true,
 	}))
@@ -268,18 +270,20 @@ func TestMonthly_ShouldKeepClosedMonthInLocalHistory(t *testing.T) {
 	require.NoError(t, service.ChangeMonth(MonthlyChange{Token: tracked.Month.Token, Reset: true}))
 	cleared := mustSnapshot(t, service)
 	require.Empty(t, cleared.Month.Entries)
+	require.Empty(t, cleared.Month.Received)
 	require.Equal(t, []Month{{
-		Schema: monthlySchema, Month: "2026-12", Token: tracked.Month.Token,
+		Schema: monthlySchema, Month: openMonth, Token: tracked.Month.Token,
 		Entries: []Entry{{
 			ID: datedEntryID, PaymentID: id, Date: openMonthDate, USD: 1000, MissingBRL: true,
 		}},
+		Received: map[uint64]string{id: openMonthDate},
 	}}, cleared.History)
 
 	require.NoError(t, service.ChangeMonth(MonthlyChange{Token: cleared.Month.Token, Reset: true}))
 	require.Len(t, mustSnapshot(t, service).History, 1)
 
 	now = time.Date(2027, 1, 2, 12, 0, 0, 0, time.Local)
-	january := mustSnapshot(t, service)
+	january := withReceipt(t, service, id, "2027-01-02")
 	require.Equal(t, "2027-01", january.Month.Month)
 	require.NoError(t, service.CreateEntry(EntryRequest{
 		Token: january.Month.Token, ID: otherEntryID, PaymentID: id, USD: 500, MissingBRL: true,
@@ -287,7 +291,7 @@ func TestMonthly_ShouldKeepClosedMonthInLocalHistory(t *testing.T) {
 	now = time.Date(2027, 2, 1, 12, 0, 0, 0, time.Local)
 	february := mustSnapshot(t, service)
 	require.Equal(t, "2027-02", february.Month.Month)
-	require.Equal(t, []string{"2027-01", "2026-12"}, []string{february.History[0].Month, february.History[1].Month})
+	require.Equal(t, []string{"2027-01", openMonth}, []string{february.History[0].Month, february.History[1].Month})
 	require.Equal(t, otherEntryID, february.History[0].Entries[0].ID)
 }
 
@@ -307,8 +311,7 @@ func TestMonthly_ShouldNotReplaceFileWithInvalidRow(t *testing.T) {
 func TestMonthly_ShouldEnforceMonthlyRemainder(t *testing.T) {
 	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.Local)
 	service, id := monthlyPayment(t, now, "100")
-	snapshot, err := service.MonthlySnapshot()
-	require.NoError(t, err)
+	snapshot := withReceipt(t, service, id, savedWithdrawalDate)
 	create := EntryRequest{Token: snapshot.Month.Token, ID: datedEntryID, PaymentID: id, USD: 10_000, MissingBRL: true}
 	require.NoError(t, service.CreateEntry(create))
 	require.NoError(t, service.CreateEntry(create))
@@ -319,7 +322,7 @@ func TestMonthly_ShouldEnforceMonthlyRemainder(t *testing.T) {
 	}}, tracked.Month.Entries)
 	require.ErrorIs(t, service.CreateEntry(EntryRequest{
 		Token: tracked.Month.Token, ID: otherEntryID, PaymentID: id, USD: 1, MissingBRL: true,
-	}), ErrWithdrawalLimit)
+	}), ErrWithdrawalSettled)
 	create.USD = 10_001
 	require.ErrorIs(t, service.CreateEntry(create), ErrEntryConflict)
 	require.ErrorIs(t, service.EditEntry(EntryRequest{
@@ -368,15 +371,15 @@ func TestMonthly_ShouldReduceOverLimitEntry(t *testing.T) {
 	cleared, err := service.MonthlySnapshot()
 	require.NoError(t, err)
 	require.Empty(t, cleared.Month.Entries)
+	opened := withReceipt(t, service, id, openMonthDate)
 	require.NoError(t, service.CreateEntry(EntryRequest{
-		Token: cleared.Month.Token, ID: datedEntryID, PaymentID: id, USD: 10_000, MissingBRL: true,
+		Token: opened.Month.Token, ID: datedEntryID, PaymentID: id, USD: 10_000, MissingBRL: true,
 	}))
 }
 
 func TestMonthly_ShouldRejectSettledCreate(t *testing.T) {
 	service, id := monthlyPayment(t, time.Date(2026, 12, 15, 12, 0, 0, 0, time.Local), "100")
-	snapshot, err := service.MonthlySnapshot()
-	require.NoError(t, err)
+	snapshot := withReceipt(t, service, id, openMonthDate)
 	require.NoError(t, service.CreateEntry(EntryRequest{
 		Token: snapshot.Month.Token, ID: datedEntryID, PaymentID: id, USD: 4_000, MissingBRL: true,
 	}))
@@ -394,19 +397,20 @@ func TestMonthly_ShouldRejectSettledCreate(t *testing.T) {
 		Token: settled.Month.Token, ID: datedEntryID, PaymentID: id, Date: openMonthDate, USD: 3_000, MissingBRL: true,
 	}))
 	edited := mustSnapshot(t, service)
+	require.Empty(t, edited.Month.Settled)
 	require.NoError(t, service.RemoveEntry(EntryRequest{Token: edited.Month.Token, ID: datedEntryID}))
 	removed, err := service.MonthlySnapshot()
 	require.NoError(t, err)
 	require.Empty(t, removed.Month.Entries)
-	require.True(t, removed.Month.Settled[id])
+	require.Empty(t, removed.Month.Settled)
+	require.Equal(t, map[uint64]string{id: openMonthDate}, removed.Month.Received)
 	_, err = service.EditPayment(PaymentEdit{Before: removed.Payments[0], Name: "SM", Amount: "90"})
 	require.ErrorIs(t, err, ErrPaymentTracked)
 }
 
 func TestMonthly_ShouldRejectStaleEntryEdit(t *testing.T) {
 	service, id := monthlyPayment(t, time.Date(2026, 12, 15, 12, 0, 0, 0, time.Local), "100")
-	snapshot, err := service.MonthlySnapshot()
-	require.NoError(t, err)
+	snapshot := withReceipt(t, service, id, "2026-12-01")
 	require.NoError(t, service.CreateEntry(EntryRequest{
 		Token: snapshot.Month.Token, ID: datedEntryID, PaymentID: id, USD: 1_000, MissingBRL: true,
 	}))
@@ -431,8 +435,7 @@ func TestMonthly_ShouldClearEntriesWhenMonthEnds(t *testing.T) {
 	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.Local)
 	service, id := monthlyPayment(t, now, "100")
 	service.Now = func() time.Time { return now }
-	snapshot, err := service.MonthlySnapshot()
-	require.NoError(t, err)
+	snapshot := withReceipt(t, service, id, openMonthDate)
 	require.NoError(t, service.CreateEntry(EntryRequest{
 		Token: snapshot.Month.Token, ID: datedEntryID, PaymentID: id, USD: 1_000, MissingBRL: true,
 	}))
@@ -445,20 +448,23 @@ func TestMonthly_ShouldClearEntriesWhenMonthEnds(t *testing.T) {
 	cleared := mustSnapshot(t, service)
 	require.Empty(t, cleared.Month.Entries)
 	require.Empty(t, cleared.Month.Settled)
+	require.Empty(t, cleared.Month.Received)
+	reopened := withReceipt(t, service, id, openMonthDate)
 	require.NoError(t, service.CreateEntry(EntryRequest{
-		Token: cleared.Month.Token, ID: datedEntryID, PaymentID: id, USD: 1_000, MissingBRL: true,
+		Token: reopened.Month.Token, ID: datedEntryID, PaymentID: id, USD: 1_000, MissingBRL: true,
 	}))
 	now = now.AddDate(0, 1, 0)
 	next := mustSnapshot(t, service)
 	require.Equal(t, "2027-01", next.Month.Month)
 	require.Empty(t, next.Month.Entries)
 	require.Empty(t, next.Month.Settled)
+	require.Empty(t, next.Month.Received)
 }
 
 func TestMonthly_ShouldPreserveInvalidEntries(t *testing.T) {
 	service, id := monthlyPayment(t, time.Date(2026, 12, 15, 12, 0, 0, 0, time.Local), "100")
 	month := Month{
-		Schema: monthlySchema, Month: "2026-12", Token: "stored-token",
+		Schema: monthlySchema, Month: openMonth, Token: "stored-token",
 		Entries: []Entry{{
 			ID: datedEntryID, PaymentID: id, Date: openMonthDate, USD: math.MaxInt64/2 + 1, MissingBRL: true,
 		}, {
@@ -475,7 +481,7 @@ func TestMonthly_ShouldPreserveInvalidEntries(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, raw, kept)
 	require.ErrorIs(t, service.CreateEntry(EntryRequest{
-		Token: "stored-token", ID: "00000000-0000-0000-0000-000000000004", PaymentID: id, USD: 1, MissingBRL: true,
+		Token: "stored-token", ID: extraEntryID, PaymentID: id, USD: 1, MissingBRL: true,
 	}), ErrMonthlyUnavailable)
 }
 
@@ -518,6 +524,8 @@ func TestMonthly_ShouldBlockWritesUntilInstallCommits(t *testing.T) {
 	backupAfter, err := os.ReadFile(filepath.Join(service.Store.ConfigDir, monthlyBackupFile))
 	require.NoError(t, err)
 	require.Equal(t, backup, backupAfter)
+	opened := withReceipt(t, service, id, "2026-12-02")
+	create.Token = opened.Month.Token
 	require.NoError(t, service.CreateEntry(create))
 }
 
@@ -579,7 +587,7 @@ func TestMonthly_ShouldRefuseCommitOfLegacyTracker(t *testing.T) {
 
 func TestMonthly_ShouldMarkCurrentSchemaWithoutBackup(t *testing.T) {
 	service, id := monthlyPayment(t, time.Date(2026, 12, 15, 12, 0, 0, 0, time.Local), "100")
-	snapshot := mustSnapshot(t, service)
+	snapshot := withReceipt(t, service, id, openMonthDate)
 	require.NoError(t, service.CreateEntry(EntryRequest{
 		Token: snapshot.Month.Token, ID: datedEntryID, PaymentID: id, USD: 1_000, MissingBRL: true,
 	}))
@@ -611,11 +619,116 @@ func monthlyPayment(t *testing.T, now time.Time, amount string) (Service, uint64
 func legacyMonth(t *testing.T, id uint64, withdrawal Withdrawal) []byte {
 	t.Helper()
 	raw, err := json.Marshal(Month{
-		Schema: legacySchema, Month: "2026-12", Token: "legacy-token",
+		Schema: legacySchema, Month: openMonth, Token: "legacy-token",
 		Withdrawals: map[uint64]Withdrawal{id: withdrawal},
 	})
 	require.NoError(t, err)
 	return raw
+}
+
+func TestMonthly_ShouldRequireReceiptBeforeWithdrawal(t *testing.T) {
+	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.Local)
+	service, id := monthlyPayment(t, now, "100")
+	service.Now = func() time.Time { return now }
+	current := mustSnapshot(t, service)
+	create := EntryRequest{Token: current.Month.Token, ID: datedEntryID, PaymentID: id, USD: 1_000, MissingBRL: true}
+	require.ErrorIs(t, service.CreateEntry(create), ErrReceiptRequired)
+	require.ErrorIs(t, service.SetReceipt(ReceiptRequest{
+		Token: current.Month.Token, PaymentID: id, Date: "2026-12-16",
+	}), ErrReceiptDate)
+	require.ErrorIs(t, service.SetReceipt(ReceiptRequest{
+		Token: current.Month.Token, PaymentID: id, Date: "2026-02-31",
+	}), ErrInvalidWithdrawal)
+
+	opened := withReceipt(t, service, id, openMonthDate)
+	require.NoError(t, service.SetReceipt(ReceiptRequest{
+		Token: opened.Month.Token, PaymentID: id, Date: openMonthDate,
+	}))
+	require.Equal(t, opened.Month.Token, mustSnapshot(t, service).Month.Token)
+	_, err := service.EditPayment(PaymentEdit{Before: opened.Payments[0], Name: "SM", Amount: "90"})
+	require.ErrorIs(t, err, ErrPaymentTracked)
+
+	now = time.Date(2026, 12, 14, 12, 0, 0, 0, time.Local)
+	require.ErrorIs(t, service.CreateEntry(EntryRequest{
+		Token: opened.Month.Token, ID: datedEntryID, PaymentID: id, USD: 1_000, MissingBRL: true,
+	}), ErrReceiptDate)
+	now = time.Date(2026, 12, 15, 12, 0, 0, 0, time.Local)
+	require.NoError(t, service.CreateEntry(EntryRequest{
+		Token: opened.Month.Token, ID: datedEntryID, PaymentID: id, USD: 1_000, MissingBRL: true,
+	}))
+	recorded := mustSnapshot(t, service)
+	require.Empty(t, recorded.Month.Settled)
+	require.ErrorIs(t, service.EditEntry(EntryRequest{
+		Token: recorded.Month.Token, ID: datedEntryID, PaymentID: id, Date: savedWithdrawalDate, USD: 1_000, MissingBRL: true,
+	}), ErrReceiptDate)
+	require.ErrorIs(t, service.SetReceipt(ReceiptRequest{
+		Token: recorded.Month.Token, PaymentID: id, Date: "",
+	}), ErrInvalidWithdrawal)
+
+	require.NoError(t, service.RemoveEntry(EntryRequest{Token: recorded.Month.Token, ID: datedEntryID}))
+	cleared := mustSnapshot(t, service)
+	require.NoError(t, service.SetReceipt(ReceiptRequest{Token: cleared.Month.Token, PaymentID: id, Date: ""}))
+	empty := mustSnapshot(t, service)
+	require.Empty(t, empty.Month.Received)
+	require.ErrorIs(t, service.CreateEntry(EntryRequest{
+		Token: empty.Month.Token, ID: datedEntryID, PaymentID: id, USD: 1_000, MissingBRL: true,
+	}), ErrReceiptRequired)
+
+	kept := withReceipt(t, service, id, openMonthDate)
+	require.NoError(t, service.ChangeMonth(MonthlyChange{Token: kept.Month.Token, Reset: true}))
+	archived := mustSnapshot(t, service)
+	require.Empty(t, archived.Month.Received)
+	require.Equal(t, []Month{{
+		Schema: monthlySchema, Month: openMonth, Token: kept.Month.Token,
+		Received: map[uint64]string{id: openMonthDate},
+	}}, archived.History)
+}
+
+func TestMonthly_ShouldSettleWhenWithdrawalsReachRecurringAmount(t *testing.T) {
+	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.Local)
+	service, id := monthlyPayment(t, now, "100")
+	service.Now = func() time.Time { return now }
+	opened := withReceipt(t, service, id, openMonthDate)
+	require.NoError(t, service.CreateEntry(EntryRequest{
+		Token: opened.Month.Token, ID: datedEntryID, PaymentID: id, USD: 4_000, MissingBRL: true,
+	}))
+	partial := mustSnapshot(t, service)
+	require.Empty(t, partial.Month.Settled)
+	require.NoError(t, service.CreateEntry(EntryRequest{
+		Token: partial.Month.Token, ID: otherEntryID, PaymentID: id, USD: 6_000, MissingBRL: true,
+	}))
+	finished := mustSnapshot(t, service)
+	require.True(t, finished.Month.Settled[id])
+	require.ErrorIs(t, service.CreateEntry(EntryRequest{
+		Token: finished.Month.Token, ID: extraEntryID, PaymentID: id, USD: 1, MissingBRL: true,
+	}), ErrWithdrawalSettled)
+
+	require.NoError(t, service.EditEntry(EntryRequest{
+		Token: finished.Month.Token, ID: datedEntryID, PaymentID: id, Date: openMonthDate, USD: 3_000, MissingBRL: true,
+	}))
+	reopened := mustSnapshot(t, service)
+	require.Empty(t, reopened.Month.Settled)
+	require.NoError(t, service.EditEntry(EntryRequest{
+		Token: reopened.Month.Token, ID: datedEntryID, PaymentID: id, Date: openMonthDate, USD: 4_000, MissingBRL: true,
+	}))
+	restored := mustSnapshot(t, service)
+	require.True(t, restored.Month.Settled[id])
+
+	require.NoError(t, service.ChangeMonth(MonthlyChange{Token: restored.Month.Token, Reset: true}))
+	archived := mustSnapshot(t, service)
+	require.Equal(t, openMonthDate, archived.History[0].Received[id])
+	require.True(t, archived.History[0].Settled[id])
+	require.Empty(t, archived.Month.Received)
+	require.Empty(t, archived.Month.Settled)
+}
+
+func withReceipt(t *testing.T, service Service, id uint64, date string) MonthlySnapshot {
+	t.Helper()
+	current := mustSnapshot(t, service)
+	require.NoError(t, service.SetReceipt(ReceiptRequest{
+		Token: current.Month.Token, PaymentID: id, Date: date,
+	}))
+	return mustSnapshot(t, service)
 }
 
 func mustSnapshot(t *testing.T, service Service) MonthlySnapshot {

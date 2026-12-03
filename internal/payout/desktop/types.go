@@ -18,6 +18,7 @@ const (
 	EditEntry     Action = "edit-entry"
 	RemoveEntry   Action = "remove-entry"
 	SettleMonth   Action = "settle-month"
+	SetReceipt    Action = "set-receipt"
 	SplitPrior    Action = "split-prior"
 	Migrate       Action = "migrate"
 	CommitInstall Action = "commit-install"
@@ -33,6 +34,8 @@ const (
 	MonthOutcomeUnknown Code = "month-unknown"
 	WithdrawalLimit     Code = "withdrawal-limit"
 	WithdrawalSettled   Code = "withdrawal-settled"
+	ReceiptRequired     Code = "receipt-required"
+	ReceiptDate         Code = "receipt-date"
 	EntryConflict       Code = "entry-conflict"
 	EntryNotFound       Code = "entry-not-found"
 	InstallInProgress   Code = "install-in-progress"
@@ -67,6 +70,7 @@ type (
 		Entry      *payout.Entry      `json:"entry,omitempty"`
 		PriorID    string             `json:"prior_id,omitempty"`
 		Settled    *bool              `json:"settled,omitempty"`
+		Date       string             `json:"date,omitempty"`
 	}
 	response struct {
 		Version            int              `json:"version"`
