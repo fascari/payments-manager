@@ -6,21 +6,21 @@ struct HistoryView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 8) {
                 if draft.history.isEmpty {
                     Text(draft.text(
                         "Os meses encerrados aparecem aqui. Limpar o mês, ou virar o calendário, guarda os saques nesta lista.",
                         "Closed months show up here. Clear the month, or let the calendar change, and the withdrawals stay in this list."
                     ))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 14))
+                    .foregroundColor(ConverterChrome.muted)
                 }
                 ForEach(draft.history, id: \.token) { month in
                     archived(month)
                 }
             }
-            .padding(.vertical, 12)
-            .padding(.horizontal, 8)
         }
+
     }
 
     private var language: Locale { Locale(identifier: draft.portuguese ? "pt_BR" : "en_US") }
@@ -28,8 +28,10 @@ struct HistoryView: View {
     private func archived(_ month: MonthlySummary) -> some View {
         let rows = month.rows
         let known = rows.compactMap(\.brl)
-        return VStack(alignment: .leading, spacing: 10) {
-            Text(monthTitle(month.month)).font(.headline)
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(monthTitle(month.month))
+                .font(.system(size: 16, weight: .bold))
+                .foregroundColor(ConverterChrome.ink)
             HStack(alignment: .top) {
                 figure(draft.text("Total sacado neste mês", "Withdrawn this month"), dollars(sum(rows.map(\.usd))))
                 figure(
@@ -39,46 +41,59 @@ struct HistoryView: View {
             }
             if rows.contains(where: \.lacksBRL) {
                 Text(draft.text("Há saque sem BRL informado.", "A withdrawal has no BRL amount."))
-                    .font(.caption)
-                    .foregroundStyle(.orange)
+                    .font(.system(size: 12))
+                    .foregroundColor(.orange)
             }
             ForEach(draft.monthlyPayments, id: \.id) { payment in
                 let entries = month.entries(for: payment)
-                if !entries.isEmpty || month.isSettled(payment) {
-                    paymentRows(payment, entries: entries, settled: month.isSettled(payment))
+                let received = month.receivedDate(payment)
+                if !entries.isEmpty || month.isSettled(payment) || received != nil {
+                    paymentRows(payment, entries: entries, settled: month.isSettled(payment), received: received)
                 }
             }
         }
         .converterCard()
     }
 
-    private func paymentRows(_ payment: SavedPayment, entries: [MonthEntry], settled: Bool) -> some View {
+    private func paymentRows(_ payment: SavedPayment, entries: [MonthEntry], settled: Bool, received: String?) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(payment.name ?? draft.text("Pagamento \(payment.id)", "Payment \(payment.id)"))
-                    .font(.subheadline.weight(.semibold))
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(ConverterChrome.ink)
                 if settled {
                     Text(draft.text("Quitado", "Settled"))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 12))
+                        .foregroundColor(ConverterChrome.muted)
                 }
+            }
+            if let received {
+                Text(draft.text(
+                    "Recebido na Higlobe em \(displayDate(received))",
+                    "Received in Higlobe on \(displayDate(received))"
+                ))
+                .font(.system(size: 12))
+                .foregroundColor(ConverterChrome.muted)
             }
             ForEach(entries) { entry in
                 HStack(alignment: .firstTextBaseline) {
                     Text(entry.prior ? draft.text("Saldo anterior", "Prior balance") : displayDate(entry.date))
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text(dollars(entry.usd)).monospacedDigit()
-                    Text(entry.brl.map { money($0) } ?? "—").monospacedDigit()
+                    Text(entry.brl.map { money($0) } ?? "—")
+                        .monospacedDigit()
+                        .foregroundColor(entry.lacksBRL ? .orange : ConverterChrome.accent)
                 }
-                .font(.caption)
+                .font(.system(size: 12))
+                .foregroundColor(ConverterChrome.ink)
             }
         }
     }
 
     private func figure(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.title3.bold()).monospacedDigit()
+        VStack(alignment: .leading, spacing: 1) {
+            Text(title).font(.system(size: 12)).foregroundColor(ConverterChrome.muted)
+            Text(value).font(.system(size: 15, weight: .semibold)).monospacedDigit().foregroundColor(ConverterChrome.ink)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

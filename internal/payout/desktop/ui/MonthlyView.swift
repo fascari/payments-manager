@@ -9,6 +9,7 @@ private struct EntryForm: Identifiable {
     let month: String
     let recorded: Int64
     let settled: Bool
+    let receipt: String
 
     var creating: Bool { current == nil }
     var previousUSD: Int64 { current?.usd ?? 0 }
@@ -21,6 +22,7 @@ private struct SplitForm: Identifiable {
     let payment: SavedPayment
     let token: String
     let month: String
+    let receipt: String
 }
 
 private final class MonthlyPresentation: ObservableObject {
@@ -28,6 +30,9 @@ private final class MonthlyPresentation: ObservableObject {
     @Published var splitting: SplitForm?
     @Published var removing: MonthEntry?
     @Published var confirmingReset = false
+    @Published var pickingReceipt: UInt64?
+    @Published var receiptDrafts: [UInt64: Date] = [:]
+    var receiptAnchors: [UInt64: String] = [:]
     var resetToken: String?
     var monthToken = ""
 }
@@ -39,7 +44,7 @@ struct MonthlyView: View {
 
     var body: some View {
         if let month = draft.monthly {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 8) {
                 monthActions(month)
                 if draft.monthlyPayments.isEmpty {
                     Text(draft.text("Adicione um pagamento para registrar saques.", "Add a payment to record withdrawals."))
@@ -74,8 +79,8 @@ struct MonthlyView: View {
                 }
             } message: {
                 Text(draft.text(
-                    "Os saques vão para o Histórico. Os valores mensais padrão continuam.",
-                    "Withdrawals move to History. Recurring amounts stay."
+                    "Os saques e a data de recebimento na Higlobe vão para o Histórico. Os valores mensais padrão continuam.",
+                    "Withdrawals and the Higlobe receipt date move to History. Recurring amounts stay."
                 ))
             }
         }
@@ -104,14 +109,14 @@ struct MonthlyView: View {
     }
 
     private func monthActions(_ month: MonthlySummary) -> some View {
-        let active = !month.rows.isEmpty || month.settled?.values.contains(true) == true
+        let active = !month.rows.isEmpty || month.settled?.values.contains(true) == true || month.received?.isEmpty == false
         return HStack {
             Spacer()
             Button(draft.text("Limpar mês", "Clear month")) {
                 presentation.resetToken = month.token
                 presentation.confirmingReset = true
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(ConverterPill())
             .disabled(!active)
         }
     }
@@ -122,24 +127,43 @@ struct MonthlyView: View {
         let remaining = entryHeadroom(recurring: payment.cents, recorded: recorded)
         let settled = month.isSettled(payment)
         let over = recorded > payment.cents
+        let finished = remaining == 0 && !over
+        let received = month.receivedDate(payment) != nil
         let name = payment.name ?? draft.text("Pagamento \(payment.id)", "Payment \(payment.id)")
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(name).font(.headline)
-                    if settled {
-                        Label(draft.text("Quitado neste mês", "Settled this month"), systemImage: "checkmark.circle.fill")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 8) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(name)
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundColor(ConverterChrome.ink)
+                    if finished {
+                        Text(draft.text("Ciclo encerrado", "Finished this cycle"))
+                            .font(.system(size: 12))
+                            .foregroundColor(ConverterChrome.accent)
+                    } else if settled {
+                        Text(draft.text("Quitado neste mês", "Settled this month"))
+                            .font(.system(size: 12))
+                            .foregroundColor(ConverterChrome.muted)
+                    } else if entries.isEmpty {
+                        Text(draft.text("Nenhum saque neste mês.", "No withdrawals this month."))
+                            .font(.system(size: 12))
+                            .foregroundColor(ConverterChrome.muted)
                     }
                 }
                 Spacer(minLength: 8)
-                Button(settled ? draft.text("Reabrir neste mês", "Reopen this month") : draft.text("Quitar neste mês", "Settle this month")) {
-                    draft.setSettled(!settled, payment: payment, token: month.token) { _ in }
+                Button(draft.text("Registrar saque", "Record withdrawal")) {
+                    presentation.editor = EntryForm(
+                        id: UUID().uuidString, payment: payment, current: nil, token: month.token,
+                        month: month.month, recorded: recorded, settled: settled,
+                        receipt: month.receivedDate(payment) ?? ""
+                    )
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(ConverterPill(filled: true, compact: true))
+                .disabled(!received || settled || remaining == 0)
+                .help(recordHelp(received: received, settled: settled, remaining: remaining))
             }
-            LazyVGrid(columns: metricColumns, alignment: .leading, spacing: 8) {
+            receiptRow(payment, month: month, entries: entries)
+            HStack(alignment: .top, spacing: 12) {
                 metric(draft.text("Padrão mensal", "Recurring amount"), dollars(payment.cents))
                 metric(draft.text("Já sacado", "Withdrawn"), dollars(recorded))
                 metric(draft.text("Restante estimado", "Estimated remaining"), dollars(remaining))
@@ -150,36 +174,27 @@ struct MonthlyView: View {
                     "Os saques passam do valor mensal em \(dollars(recorded - payment.cents)). Corrija ou remova um saque para registrar outro.",
                     "Withdrawals exceed the recurring amount by \(dollars(recorded - payment.cents)). Correct or remove one before recording another."
                 ))
-                .font(.caption)
-                .foregroundStyle(.orange)
+                .font(.system(size: 12))
+                .foregroundColor(.orange)
+            }
+            if finished {
+                Text(draft.text(
+                    "No próximo mês, informe a data de recebimento na Higlobe para recomeçar.",
+                    "Next month, set the Higlobe receipt date to start again."
+                ))
+                .font(.system(size: 12))
+                .foregroundColor(ConverterChrome.accent)
             }
             if entries.contains(where: \.lacksBRL) {
                 Text(draft.text("Há saque sem BRL informado.", "A withdrawal has no BRL amount."))
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-            }
-            if entries.isEmpty {
-                Text(draft.text("Nenhum saque neste mês.", "No withdrawals this month."))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12))
+                    .foregroundColor(.orange)
             }
             ForEach(entries) { entry in
                 entryRow(entry, payment: payment, month: month)
             }
-            HStack {
-                Spacer()
-                Button(draft.text("Registrar saque", "Record withdrawal")) {
-                    presentation.editor = EntryForm(
-                        id: UUID().uuidString, payment: payment, current: nil, token: month.token,
-                        month: month.month, recorded: recorded, settled: settled
-                    )
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(settled || remaining == 0)
-                .help(remaining == 0 ? draft.text("Não há restante neste mês.", "Nothing remains this month.") : "")
-            }
         }
-        .converterCard()
+        .converterCard(padding: 10)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(name)
     }
@@ -196,59 +211,203 @@ struct MonthlyView: View {
 
     private func entryRow(_ entry: MonthEntry, payment: SavedPayment, month: MonthlySummary) -> some View {
         let recorded = recordedUSD(month.entries(for: payment), payment: payment.id)
-        return HStack(alignment: .firstTextBaseline, spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(entry.prior ? draft.text("Saldo anterior", "Prior balance") : displayDate(entry.date))
-                    .font(.subheadline.weight(.semibold))
-                Text(dollars(entry.usd)).monospacedDigit()
-                Text(entry.brl.map(money) ?? draft.text("BRL não informado", "BRL not recorded"))
-                    .font(.caption)
-                    .foregroundStyle(entry.lacksBRL ? .orange : .secondary)
-            }
-            .accessibilityElement(children: .combine)
+        let brl = entry.brl.map(money) ?? draft.text("BRL não informado", "BRL not recorded")
+        return HStack(alignment: .center, spacing: 8) {
+            Text(entry.prior ? draft.text("Saldo anterior", "Prior balance") : displayDate(entry.date))
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(ConverterChrome.ink)
+                .lineLimit(1)
             Spacer(minLength: 8)
+            Text(dollars(entry.usd))
+                .font(.system(size: 13))
+                .monospacedDigit()
+                .foregroundColor(ConverterChrome.ink)
+            Text(brl)
+                .font(.system(size: 13, weight: .semibold))
+                .monospacedDigit()
+                .foregroundColor(entry.lacksBRL ? .orange : ConverterChrome.accent)
             if entry.prior && entry.usd > 0 {
                 Button(draft.text("Separar saque", "Split withdrawal")) {
                     presentation.splitting = SplitForm(
                         prior: entry, entryID: UUID().uuidString, payment: payment,
-                        token: month.token, month: month.month
+                        token: month.token, month: month.month, receipt: month.receivedDate(payment) ?? ""
                     )
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(ConverterPill(compact: true))
             }
             Button(draft.text("Editar", "Edit")) {
                 presentation.editor = EntryForm(
                     id: entry.id, payment: payment, current: entry, token: month.token,
-                    month: month.month, recorded: recorded, settled: month.isSettled(payment)
+                    month: month.month, recorded: recorded, settled: month.isSettled(payment),
+                    receipt: month.receivedDate(payment) ?? ""
                 )
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(ConverterPill(compact: true))
             Button(draft.text("Remover", "Remove"), role: .destructive) {
                 presentation.monthToken = month.token
                 presentation.removing = entry
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(ConverterPill(color: .orange, compact: true))
         }
-        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
     }
 
     private func displayDate(_ iso: String) -> String {
         guard let date = day(from: iso) else { return iso }
-        return date.formatted(.dateTime.day().month(.abbreviated).year().locale(language))
+        return formatted(date)
     }
 
-    private var metricColumns: [GridItem] {
-        [GridItem(.flexible()), GridItem(.flexible())]
+    private func formatted(_ date: Date) -> String {
+        date.formatted(.dateTime.day().month(.abbreviated).year().locale(language))
+    }
+
+    private func receiptPopover(_ payment: SavedPayment, month: MonthlySummary, entries: [MonthEntry]) -> Binding<Bool> {
+        Binding {
+            presentation.pickingReceipt == payment.id
+        } set: { presented in
+            if presented {
+                presentation.pickingReceipt = payment.id
+                return
+            }
+            let closing = presentation.pickingReceipt == payment.id
+            presentation.pickingReceipt = nil
+            if closing {
+                commitReceipt(payment, month: month, entries: entries)
+            }
+        }
+    }
+
+    private func recordHelp(received: Bool, settled: Bool, remaining: Int64) -> String {
+        if !received {
+            return draft.text(
+                "Informe a data de recebimento na Higlobe antes de registrar um saque.",
+                "Set the Higlobe receipt date before recording a withdrawal."
+            )
+        }
+        if remaining == 0 || settled {
+            return draft.text("Não há restante neste mês.", "Nothing remains this month.")
+        }
+        return ""
+    }
+
+    private func receiptRow(_ payment: SavedPayment, month: MonthlySummary, entries: [MonthEntry]) -> some View {
+        let stored = month.receivedDate(payment)
+        return HStack(spacing: 8) {
+            Text(draft.text("Recebido na Higlobe", "Received in Higlobe"))
+                .font(.system(size: 12))
+                .foregroundColor(ConverterChrome.muted)
+            if let stored {
+                Text(displayDate(stored))
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(ConverterChrome.ink)
+                receiptButton(draft.text("Alterar", "Change"), payment: payment, month: month, entries: entries)
+                if entries.isEmpty {
+                    Button(draft.text("Limpar data", "Clear date")) {
+                        draft.setReceipt(date: "", payment: payment, token: month.token) { _ in }
+                    }
+                    .buttonStyle(ConverterPill(compact: true))
+                }
+            } else {
+                receiptButton(draft.text("Informar data", "Set date"), payment: payment, month: month, entries: entries)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func receiptButton(
+        _ title: String,
+        payment: SavedPayment,
+        month: MonthlySummary,
+        entries: [MonthEntry]
+    ) -> some View {
+        Button(title) {
+            openReceipt(payment.id, stored: month.receivedDate(payment), entries: entries)
+        }
+        .buttonStyle(ConverterPill(compact: true))
+        .popover(isPresented: receiptPopover(payment, month: month, entries: entries)) {
+            receiptCalendar(payment, month: month, entries: entries)
+        }
+    }
+
+    private func receiptCalendar(_ payment: SavedPayment, month: MonthlySummary, entries: [MonthEntry]) -> some View {
+        let limit = receiptLimit(entries)
+        return DatePicker(
+            draft.text("Data", "Date"),
+            selection: receiptSelection(payment, month: month, entries: entries),
+            in: ...limit,
+            displayedComponents: .date
+        )
+        .datePickerStyle(.graphical)
+        .labelsHidden()
+        .frame(width: 280)
+        .padding(12)
+        .environment(\.locale, language)
+        .background(ConverterChrome.card)
+    }
+
+    private func openReceipt(_ paymentID: UInt64, stored: String?, entries: [MonthEntry]) {
+        let limit = receiptLimit(entries)
+        let seed = min(day(from: stored ?? "") ?? limit, limit)
+        var drafts = presentation.receiptDrafts
+        drafts[paymentID] = seed
+        presentation.receiptDrafts = drafts
+        presentation.receiptAnchors[paymentID] = isoDay(seed)
+        presentation.pickingReceipt = paymentID
+    }
+
+    private func commitReceipt(_ payment: SavedPayment, month: MonthlySummary, entries: [MonthEntry]) {
+        let limit = receiptLimit(entries)
+        let selected = min(presentation.receiptDrafts[payment.id] ?? limit, limit)
+        let iso = isoDay(selected)
+        guard iso != month.receivedDate(payment), !draft.busy else { return }
+        draft.setReceipt(date: iso, payment: payment, token: month.token) { _ in }
+    }
+
+    private func receiptLimit(_ entries: [MonthEntry]) -> Date {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let earliest = entries.compactMap { entry -> Date? in
+            guard !entry.prior else { return nil }
+            return day(from: entry.date).map { calendar.startOfDay(for: $0) }
+        }.min()
+        let day = min(earliest ?? today, today)
+        return calendar.date(byAdding: DateComponents(day: 1, second: -1), to: day) ?? day
+    }
+
+    private func receiptSelection(_ payment: SavedPayment, month: MonthlySummary, entries: [MonthEntry]) -> Binding<Date> {
+        let limit = receiptLimit(entries)
+        return Binding {
+            min(presentation.receiptDrafts[payment.id] ?? limit, limit)
+        } set: { newValue in
+            let chosen = min(newValue, limit)
+            var drafts = presentation.receiptDrafts
+            drafts[payment.id] = chosen
+            presentation.receiptDrafts = drafts
+            let iso = isoDay(chosen)
+            guard iso != presentation.receiptAnchors[payment.id] else { return }
+            presentation.receiptAnchors[payment.id] = iso
+            let panel = presentation
+            DispatchQueue.main.async {
+                panel.pickingReceipt = nil
+                self.commitReceipt(payment, month: month, entries: entries)
+            }
+        }
     }
 
     private func metric(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.subheadline.weight(.medium)).monospacedDigit()
+        VStack(alignment: .leading, spacing: 1) {
+            Text(title).font(.system(size: 12)).foregroundColor(ConverterChrome.muted)
+            Text(value).font(.system(size: 13, weight: .semibold)).monospacedDigit().foregroundColor(ConverterChrome.ink)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
+}
+
+private func fieldCaption(_ title: String) -> some View {
+    Text(title)
+        .font(.system(size: 12))
+        .foregroundColor(ConverterChrome.muted)
 }
 
 private final class EntryFields: ObservableObject {
@@ -271,6 +430,8 @@ private struct EntryEditor: View {
         maxEditableUSD(recurring: form.payment.cents, recorded: form.recorded, previous: form.previousUSD)
     }
     private var remaining: Int64 { entryHeadroom(recurring: form.payment.cents, recorded: form.recorded) }
+    private var datedISO: String { isoDay(fields.date) }
+    private var dateTooEarly: Bool { !form.receipt.isEmpty && datedISO < form.receipt }
 
     private var entry: MonthEntry? {
         guard let usd, entryFits(recurring: form.payment.cents, recorded: form.recorded, previous: form.previousUSD, next: usd) else {
@@ -287,10 +448,10 @@ private struct EntryEditor: View {
             return nil
         }
         let dated = form.current?.prior != true
-        let iso = isoDay(fields.date)
-        if dated && !form.creating && !dateFallsInMonth(iso, month: form.month) { return nil }
+        if dated && dateTooEarly { return nil }
+        if dated && !form.creating && !dateFallsInMonth(datedISO, month: form.month) { return nil }
         return MonthEntry(
-            id: form.id, paymentID: form.payment.id, date: form.creating || form.current?.prior == true ? "" : iso,
+            id: form.id, paymentID: form.payment.id, date: form.creating || form.current?.prior == true ? "" : datedISO,
             usd: usd, brl: brl, missingBRL: brl == nil || fields.missing
         )
     }
@@ -311,21 +472,40 @@ private struct EntryEditor: View {
                 Text(draft.text("A data registrada é a de hoje.", "The recorded date is today."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                if dateTooEarly {
+                    Text(draft.text(
+                        "A data do saque é anterior ao recebimento na Higlobe.",
+                        "The withdrawal date is before the Higlobe receipt date."
+                    ))
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                }
             } else if form.current?.prior == true {
                 Text(draft.text("Saldo anterior, sem data.", "Prior balance, with no date."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
                 DatePicker(draft.text("Data", "Date"), selection: $fields.date, displayedComponents: .date)
-                if !dateFallsInMonth(isoDay(fields.date), month: form.month) {
+                if !dateFallsInMonth(datedISO, month: form.month) {
                     Text(draft.text("A data precisa ser neste mês.", "The date must be in this month."))
                         .font(.caption)
                         .foregroundStyle(.orange)
+                } else if dateTooEarly {
+                    Text(draft.text(
+                        "A data do saque é anterior ao recebimento na Higlobe.",
+                        "The withdrawal date is before the Higlobe receipt date."
+                    ))
+                    .font(.caption)
+                    .foregroundStyle(.orange)
                 }
             }
-            TextField(draft.text("Valor sacado em USD", "Withdrawn amount in USD"), text: $fields.amount)
+            fieldCaption(draft.text("Valor sacado em USD", "Withdrawn amount in USD"))
+            TextField(draft.text("0,00", "0.00"), text: $fields.amount)
+                .converterFieldChrome(unit: "USD")
                 .accessibilityLabel(draft.text("Valor sacado em USD", "Withdrawn amount in USD"))
-            TextField(draft.text("BRL recebido (opcional)", "BRL proceeds (optional)"), text: $fields.proceeds)
+            fieldCaption(draft.text("BRL recebido (opcional)", "BRL proceeds (optional)"))
+            TextField(draft.text("0,00", "0.00"), text: $fields.proceeds)
+                .converterFieldChrome(unit: "R$")
                 .accessibilityLabel(draft.text("BRL recebido (opcional)", "BRL proceeds (optional)"))
             if case .value = proceeds {
                 Toggle(draft.text("O BRL informado não cobre o saque inteiro", "The recorded BRL does not cover the whole withdrawal"), isOn: $fields.missing)
@@ -335,7 +515,7 @@ private struct EntryEditor: View {
             }
             HStack {
                 Button(draft.text("Cancelar", "Cancel"), role: .cancel) { dismiss() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(ConverterPill())
                 Spacer()
                 Button(form.creating ? draft.text("Registrar saque", "Record withdrawal") : draft.text("Salvar correção", "Save correction")) {
                     guard let entry else { return }
@@ -346,14 +526,15 @@ private struct EntryEditor: View {
                         draft.editEntry(entry, token: form.token, done: finish)
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(ConverterPill(filled: true))
                 .keyboardShortcut(.defaultAction)
                 .disabled(entry == nil || draft.busy)
             }
         }
-        .textFieldStyle(.roundedBorder)
         .padding(22)
         .frame(width: 460)
+        .background(ConverterChrome.page)
+        .foregroundColor(ConverterChrome.ink)
         .onAppear {
             draft.editingWithdrawal = true
             guard let current = form.current else { return }
@@ -391,9 +572,11 @@ private struct SplitEditor: View {
         case .invalid: return nil
         }
     }
+    private var splitDay: String { isoDay(fields.date) }
+    private var dateTooEarly: Bool { !form.receipt.isEmpty && splitDay < form.receipt }
     private var valid: Bool {
         guard let usd, let brl else { return false }
-        return dateFallsInMonth(isoDay(fields.date), month: form.month) && splitAmountFits(
+        return dateFallsInMonth(splitDay, month: form.month) && !dateTooEarly && splitAmountFits(
             usd: usd, brl: brl, priorUSD: form.prior.usd, priorBRL: form.prior.brl, priorMissing: form.prior.missing_brl
         )
     }
@@ -411,36 +594,50 @@ private struct SplitEditor: View {
             Text(draft.text("Saldo anterior: \(dollars(form.prior.usd))", "Prior balance: \(dollars(form.prior.usd))"))
                 .monospacedDigit()
             DatePicker(draft.text("Data", "Date"), selection: $fields.date, displayedComponents: .date)
-            if !dateFallsInMonth(isoDay(fields.date), month: form.month) {
+            if !dateFallsInMonth(splitDay, month: form.month) {
                 Text(draft.text("A data precisa ser neste mês.", "The date must be in this month."))
                     .font(.caption)
                     .foregroundStyle(.orange)
+            } else if dateTooEarly {
+                Text(draft.text(
+                    "A data do saque é anterior ao recebimento na Higlobe.",
+                    "The withdrawal date is before the Higlobe receipt date."
+                ))
+                .font(.caption)
+                .foregroundStyle(.orange)
             }
-            TextField(draft.text("Valor sacado em USD", "Withdrawn amount in USD"), text: $fields.amount)
-            TextField(draft.text("BRL recebido (opcional)", "BRL proceeds (optional)"), text: $fields.proceeds)
+            fieldCaption(draft.text("Valor sacado em USD", "Withdrawn amount in USD"))
+            TextField(draft.text("0,00", "0.00"), text: $fields.amount)
+                .converterFieldChrome(unit: "USD")
+                .accessibilityLabel(draft.text("Valor sacado em USD", "Withdrawn amount in USD"))
+            fieldCaption(draft.text("BRL recebido (opcional)", "BRL proceeds (optional)"))
+            TextField(draft.text("0,00", "0.00"), text: $fields.proceeds)
+                .converterFieldChrome(unit: "R$")
+                .accessibilityLabel(draft.text("BRL recebido (opcional)", "BRL proceeds (optional)"))
             if let error = draft.error {
                 Text(converterError(draft, error)).font(.footnote).foregroundStyle(.orange)
             }
             HStack {
                 Button(draft.text("Cancelar", "Cancel"), role: .cancel) { dismiss() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(ConverterPill())
                 Spacer()
                 Button(draft.text("Separar saque", "Split withdrawal")) {
                     guard valid, let usd, let brl else { return }
                     let entry = MonthEntry(
-                        id: form.entryID, paymentID: form.prior.payment_id, date: isoDay(fields.date),
+                        id: form.entryID, paymentID: form.prior.payment_id, date: splitDay,
                         usd: usd, brl: brl, missingBRL: brl == nil
                     )
                     draft.splitPrior(form.prior, entry: entry, token: form.token) { if $0 { dismiss() } }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(ConverterPill(filled: true))
                 .keyboardShortcut(.defaultAction)
                 .disabled(!valid || draft.busy)
             }
         }
-        .textFieldStyle(.roundedBorder)
         .padding(22)
         .frame(width: 460)
+        .background(ConverterChrome.page)
+        .foregroundColor(ConverterChrome.ink)
         .onAppear { draft.editingWithdrawal = true }
         .onDisappear { draft.editingWithdrawal = false }
     }

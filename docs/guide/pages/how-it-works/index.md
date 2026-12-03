@@ -95,11 +95,11 @@ Higlobe state stays on this Mac.
 
 Choose **Show in menu bar**, then **Higlobe · USDC/BRL**, to show the effective rate. With saved payments, the bar also shows the estimated BRL still left to withdraw this month. A settled payment is left out of that estimate. When nothing is left, the bar shows ≈ R$ 0.00. **Hide total from menu bar** masks the amount. Switching back to **USD/BRL rate** does not delete payments or withdrawals.
 
-**Higlobe**, then **USD-BRL Payments**, opens the converter in the plugin language.
+**Higlobe**, then **Payments Manager**, opens the window in the plugin language. The installed file remains `USD-BRL Payments.app`.
 
-**This month** lists each withdrawal. A row has a date, a USD amount, and an optional BRL amount. A row without BRL is marked on the month. Data saved before rows existed stays as **Prior balance**, and the update does not invent a date. **Split withdrawal** separates a dated amount from that balance. The monthly limit blocks a new withdrawal above what is left, and a smaller edit or a removal still works. **Settle this month** closes one payment. **Clear month** copies that month into **History** and empties the current month. Recurring amounts stay. When the calendar month changes, the previous month is archived the same way.
+**This month** lists each withdrawal. Before the first withdrawal of a payment, set the date that USD arrived in the Higlobe account. That date is kept with the month. A row has a date, a USD amount, and an optional BRL amount. A row without BRL is marked on the month. Data saved before rows existed stays as **Prior balance**, and the update does not invent a date. **Split withdrawal** separates a dated amount from that balance. The monthly limit blocks a new withdrawal above what is left, and a smaller edit or a removal still works. When the recorded USD reaches the recurring amount, that payment is finished for this cycle. The next month starts again after you set the Higlobe receipt date. **Clear month** copies the withdrawals and the receipt date into **History** and empties the current month. Recurring amounts stay. When the calendar month changes, the previous month is archived the same way.
 
-**History** lists those closed months from the local history file. That file is not sent off this Mac.
+**History** lists those closed months from the local history file, including the Higlobe receipt date for each payment. That file is not sent off this Mac.
 
 **Settings** edits the recurring payments. Each payment has an optional name and a USDC amount. The calculator icon opens an on-screen keypad. A valid change saves when you leave the row or press Return.
 

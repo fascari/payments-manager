@@ -2,7 +2,10 @@ import AppKit
 
 import SwiftUI
 
-private let initialWindowHeight: CGFloat = 650
+extension Notification.Name {
+    static let converterRefit = Notification.Name("usdbrl.converter.refit")
+    static let converterScrollIndicator = Notification.Name("usdbrl.converter.scroll-indicator")
+}
 
 @main
 struct ConverterApp: App {
@@ -10,9 +13,9 @@ struct ConverterApp: App {
     @StateObject private var model = ConverterModel()
 
     var body: some Scene {
-        WindowGroup("Payment converter") {
+        WindowGroup("Payments Manager") {
             ConverterView(draft: model)
-                .frame(minWidth: 620, idealWidth: 700, minHeight: 520)
+                .frame(minWidth: 640, idealWidth: 700, minHeight: 480)
                 .background(ConverterWindowSizing())
                 .task {
                     lifecycle.model = model
@@ -37,32 +40,95 @@ private struct ConverterWindowSizing: NSViewRepresentable {
 }
 
 private final class ConverterWindowSizingView: NSView {
-    private var appliedInitialSize = false
+    private var fitting = false
+    private var adjustingScroller = false
+    private var userSized = false
+    private var measuredContent: CGFloat = 0
+    private var measuredViewport: CGFloat = 0
+    private var lastAppliedContent: CGFloat = 0
+    private var lastGrownHeight: CGFloat = 0
+    private var lastIndicator = false
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         let center = NotificationCenter.default
-        center.removeObserver(self, name: NSWindow.didChangeScreenNotification, object: nil)
+        center.removeObserver(self)
         guard let window else { return }
-        center.addObserver(self, selector: #selector(fitWindow), name: NSWindow.didChangeScreenNotification, object: window)
+        window.appearance = NSAppearance(named: .darkAqua)
+        center.addObserver(self, selector: #selector(fitWindow(_:)), name: NSWindow.didChangeScreenNotification, object: window)
+        center.addObserver(self, selector: #selector(windowResized), name: NSWindow.didResizeNotification, object: window)
+        center.addObserver(self, selector: #selector(fitWindow(_:)), name: NSWindow.didEndLiveResizeNotification, object: window)
+        center.addObserver(self, selector: #selector(fitWindow(_:)), name: .converterRefit, object: nil)
+    }
 
-        // SwiftUI may restore the window's old frame when it attaches the content.
-        DispatchQueue.main.async { [weak self] in
-            self?.fitWindow()
+    @objc private func windowResized() {
+        if fitting { return }
+        if window?.inLiveResize == true { userSized = true }
+    }
+
+    @objc private func fitWindow(_ notification: Notification) {
+        if let content = measurement("content", in: notification) { measuredContent = content }
+        if let viewport = measurement("viewport", in: notification) { measuredViewport = viewport }
+        guard !fitting, !adjustingScroller, measuredContent > 1, measuredViewport > 1,
+              let window, let screen = window.screen, !window.inLiveResize,
+              !window.styleMask.contains(.fullScreen) else { return }
+        let visible = screen.visibleFrame
+        let overflow = measuredContent - measuredViewport
+        let room = visible.height - window.frame.height
+        let stalled = overflow > 1 && abs(measuredContent - lastAppliedContent) < 1 && abs(window.frame.height - lastGrownHeight) < 1
+        let canGrow = !userSized && room > 1 && !stalled
+        let showScroller = overflow > 1 && !canGrow
+        setScroller(showScroller, in: window)
+        guard overflow > 1, canGrow else { return }
+        let grow = min(ceil(overflow) + 2, room)
+        guard grow > 1 else { return }
+        var frame = window.frame
+        let top = frame.maxY
+        frame.size.height += grow
+        frame.origin.y = min(max(visible.minY, top - frame.height), visible.maxY - frame.height)
+        lastAppliedContent = measuredContent
+        lastGrownHeight = frame.height
+        fitting = true
+        window.setFrame(frame, display: true)
+        fitting = false
+    }
+
+    private func measurement(_ key: String, in notification: Notification) -> CGFloat? {
+        switch notification.userInfo?[key] {
+        case let value as CGFloat:
+            return value
+        case let value as Double:
+            return CGFloat(value)
+        case let value as NSNumber:
+            return CGFloat(value.doubleValue)
+        default:
+            return nil
         }
     }
 
-    @objc private func fitWindow() {
-        guard let window, let screen = window.screen,
-              !window.styleMask.contains(.fullScreen) else { return }
-        let visible = screen.visibleFrame
-        var frame = window.frame
-        let height = min(appliedInitialSize ? frame.height : initialWindowHeight, visible.height)
-        appliedInitialSize = true
-        guard height != frame.height else { return }
-        frame.origin.y = max(visible.minY, min(frame.maxY - height, visible.maxY - height))
-        frame.size.height = height
-        window.setFrame(frame, display: true)
+    private func setScroller(_ show: Bool, in window: NSWindow) {
+        if let root = window.contentView, let scroll = mainScrollView(in: root), scroll.hasVerticalScroller != show {
+            adjustingScroller = true
+            scroll.hasVerticalScroller = show
+            adjustingScroller = false
+        }
+        guard show != lastIndicator else { return }
+        lastIndicator = show
+        NotificationCenter.default.post(name: .converterScrollIndicator, object: nil, userInfo: ["show": show])
+    }
+
+    private func mainScrollView(in view: NSView) -> NSScrollView? {
+        var best: NSScrollView?
+        var bestHeight: CGFloat = 0
+        func walk(_ view: NSView) {
+            if let scroll = view as? NSScrollView, scroll.frame.height >= bestHeight {
+                best = scroll
+                bestHeight = scroll.frame.height
+            }
+            for subview in view.subviews { walk(subview) }
+        }
+        walk(view)
+        return best
     }
 }
 

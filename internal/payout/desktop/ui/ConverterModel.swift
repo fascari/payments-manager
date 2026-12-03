@@ -23,7 +23,7 @@ private enum Action: String, Encodable {
     case createEntry = "create-entry"
     case editEntry = "edit-entry"
     case removeEntry = "remove-entry"
-    case settleMonth = "settle-month"
+    case setReceipt = "set-receipt"
     case splitPrior = "split-prior"
 }
 
@@ -41,6 +41,7 @@ struct MonthlySummary: Decodable {
     let token: String
     let entries: [MonthEntry]?
     let settled: [String: Bool]?
+    let received: [String: String]?
     let withdrawals: [String: Withdrawal]?
     let estimate: Int64?
 
@@ -57,6 +58,11 @@ struct MonthlySummary: Decodable {
     func isSettled(_ payment: SavedPayment) -> Bool {
         settled?[String(payment.id)] == true
     }
+
+    func receivedDate(_ payment: SavedPayment) -> String? {
+        guard let date = received?[String(payment.id)], !date.isEmpty else { return nil }
+        return date
+    }
 }
 
 private struct Request: Encodable {
@@ -71,6 +77,7 @@ private struct Request: Encodable {
     var entry: MonthEntry?
     var prior_id: String?
     var settled: Bool?
+    var date: String?
 }
 
 private struct Snapshot: Decodable {
@@ -113,7 +120,7 @@ final class ConverterModel: ObservableObject {
     @Published var keypad: KeypadTarget?
     @Published private(set) var busy = false
     @Published private(set) var error: String?
-    @Published private(set) var windowTitle = "Payment converter"
+    @Published private(set) var windowTitle = "Payments Manager"
     @Published var editingWithdrawal = false
     @Published private(set) var removed: Payment?
     @Published private var snapshot: Snapshot?
@@ -241,15 +248,14 @@ final class ConverterModel: ObservableObject {
         monthWrite(.removeEntry, token: token, entry: entry, done: done)
     }
 
-    func setSettled(_ settled: Bool, payment: SavedPayment, token: String, done: @escaping (Bool) -> Void) {
+    func setReceipt(date: String, payment: SavedPayment, token: String, done: @escaping (Bool) -> Void) {
         guard let connection else {
             done(false)
             return
         }
-        let request = Request(provider: connection.provider, action: .settleMonth, payment: payment,
-                              month_token: token, settled: settled)
+        let request = Request(provider: connection.provider, action: .setReceipt, payment: payment,
+                              month_token: token, date: date)
         perform(request) { result in
-            if result.error == nil { refreshMenu(connection.wrapper) }
             done(result.error == nil)
         }
     }
@@ -341,7 +347,7 @@ final class ConverterModel: ObservableObject {
             let result = await Task.detached { try? invoke(connection, request) }.value
             if let result, result.version == 2 {
                 snapshot = result
-                windowTitle = text("Conversor de pagamentos", "Payment converter")
+                windowTitle = "Payments Manager"
                 error = result.payment_tracked == true ? "tracked" : result.error
                 completion(result)
             } else {
@@ -371,7 +377,7 @@ enum OptionalCents {
 
 private func recordsMonth(_ action: Action) -> Bool {
     switch action {
-    case .resetMonth, .createEntry, .editEntry, .removeEntry, .settleMonth, .splitPrior:
+    case .resetMonth, .createEntry, .editEntry, .removeEntry, .setReceipt, .splitPrior:
         return true
     default:
         return false
