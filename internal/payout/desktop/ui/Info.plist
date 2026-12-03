@@ -9,9 +9,21 @@
     <key>CFBundleIdentifier</key>
     <string>dev.felipeascari.usdbrl.converter</string>
     <key>CFBundleName</key>
-    <string>USD-BRL Payments</string>
+    <string>Payments Manager</string>
+    <!-- Must match USD-BRL Payments.app. The Dock name is the localized value in InfoPlist.strings. -->
     <key>CFBundleDisplayName</key>
     <string>USD-BRL Payments</string>
+    <key>LSHasLocalizedDisplayName</key>
+    <true/>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>en-BR</string>
+        <string>pt</string>
+        <string>pt-BR</string>
+    </array>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleVersion</key>

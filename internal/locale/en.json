@@ -35,7 +35,7 @@
   "request_invalid": "invalid response (HTTP %d)",
   "just_now": "just now",
   "ago": "%s ago",
-  "conversion_open": "USD-BRL Payments",
+  "conversion_open": "Payments Manager",
   "display": "Show in menu bar",
   "market_quote": "Market quote · USD/BRL",
   "display_usd": "USD/BRL rate",
@@ -62,6 +62,6 @@
   "update_incompatible": "Version %s is not available for this Mac.",
   "update_check_failed": "Could not check for updates. Try again later.",
   "update_install_failed": "Could not install the update. Try again later.",
-  "update_installed": "Version %s installed. If USD-BRL Payments is open, quit and reopen it.",
+  "update_installed": "Version %s installed. If Payments Manager is open, quit and reopen it.",
   "update_dev": "Updates are available from published versions of the plugin."
 }

@@ -12,6 +12,11 @@ icon="$work/Converter.png"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$iconset"
 src=internal/payout/desktop/ui
 cp "$src/Info.plist" "$app/Contents/Info.plist"
+for strings in "$src"/*.lproj/InfoPlist.strings; do
+  lang=$(basename "$(dirname "$strings")")
+  mkdir -p "$app/Contents/Resources/$lang"
+  cp "$strings" "$app/Contents/Resources/$lang/InfoPlist.strings"
+done
 swift scripts/generate-converter-icon.swift "$icon"
 for size in 16 32 128 256 512; do
   doubled=$((size * 2))
