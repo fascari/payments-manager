@@ -9,10 +9,10 @@
     <key>CFBundleIdentifier</key>
     <string>dev.felipeascari.usdbrl.paymentsmanager</string>
     <key>CFBundleName</key>
-    <string>PaymentsManager</string>
+    <string>Payments Manager</string>
     <!-- The Dock name is localized in InfoPlist.strings. -->
     <key>CFBundleDisplayName</key>
-    <string>PaymentsManager</string>
+    <string>Payments Manager</string>
     <key>LSHasLocalizedDisplayName</key>
     <true/>
     <key>CFBundleDevelopmentRegion</key>

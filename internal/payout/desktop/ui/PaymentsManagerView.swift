@@ -216,7 +216,7 @@ struct PaymentsManagerView: View {
     private var heading: some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("PaymentsManager")
+                Text("Payments Manager")
                     .font(.system(size: 20, weight: .bold))
                     .foregroundColor(PaymentsManagerChrome.ink)
                 Text("\(draft.providerName)  ·  \(draft.paymentCurrency) → BRL")
@@ -719,7 +719,7 @@ func paymentsmanagerError(_ draft: PaymentsManagerModel, _ error: String) -> Str
     case "entry-conflict": return draft.text("Este saque já foi registrado com outro valor. Recarregue antes de tentar de novo.", "This withdrawal was already recorded with different values. Reload before trying again.")
     case "entry-not-found": return draft.text("O saque não está mais neste mês.", "That withdrawal is no longer in this month.")
     case "install-in-progress": return draft.text("A atualização dos saques ainda não terminou. Tente de novo em instantes.", "The withdrawal update is not finished yet. Try again in a moment.")
-    case "version": return draft.text("O PaymentsManager e o plugin estão em versões diferentes.", "PaymentsManager and the plugin have different versions.")
+    case "version": return draft.text("O Payments Manager e o plugin estão em versões diferentes.", "Payments Manager and the plugin have different versions.")
     case "pending": return draft.text("Conclua as edições antes de trocar de provedor.", "Finish editing before switching providers.")
     case "invalid": return draft.text("Confira o nome e o valor do pagamento.", "Check the payment name and amount.")
     case "privacy-write": return draft.text("Não foi possível salvar a privacidade. Os valores podem continuar visíveis.", "Could not save privacy settings. Amounts may still be visible.")

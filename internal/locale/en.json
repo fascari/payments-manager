@@ -35,14 +35,14 @@
   "request_invalid": "invalid response (HTTP %d)",
   "just_now": "just now",
   "ago": "%s ago",
-  "paymentsmanager_open": "PaymentsManager",
+  "paymentsmanager_open": "Payments Manager",
   "display": "Show in menu bar",
   "market_quote": "Market quote · USD/BRL",
   "display_usd": "USD/BRL rate",
   "paymentsmanager_total": "Estimated monthly total: R$ %s",
-  "paymentsmanager_no_payments": "Open PaymentsManager to add a payment.",
-  "paymentsmanager_no_rate": "No rate checked yet. Open PaymentsManager to update it.",
-  "paymentsmanager_failed": "Could not get the rate. Open PaymentsManager to try again.",
+  "paymentsmanager_no_payments": "Open Payments Manager to add a payment.",
+  "paymentsmanager_no_rate": "No rate checked yet. Open Payments Manager to update it.",
+  "paymentsmanager_failed": "Could not get the rate. Open Payments Manager to try again.",
   "paymentsmanager_attempted": "Last attempt failed at %s",
   "paymentsmanager_rate": "Effective reference rate: R$ %s per %s",
   "paymentsmanager_checked": "Rate checked at %s",
@@ -64,5 +64,5 @@
   "update_incompatible": "Version %s is not available for this Mac.",
   "update_check_failed": "Could not check for updates. Try again later.",
   "update_install_failed": "Could not install the update. Try again later.",
-  "update_installed": "Version %s installed. If PaymentsManager is open, quit and reopen it."
+  "update_installed": "Version %s installed. If Payments Manager is open, quit and reopen it."
 }

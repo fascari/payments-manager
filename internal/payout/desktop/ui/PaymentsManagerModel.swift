@@ -121,7 +121,7 @@ final class PaymentsManagerModel: ObservableObject {
     @Published var keypad: KeypadTarget?
     @Published private(set) var busy = false
     @Published private(set) var error: String?
-    @Published private(set) var windowTitle = "PaymentsManager"
+    @Published private(set) var windowTitle = "Payments Manager"
     @Published var editingWithdrawal = false
     @Published private(set) var amountsVisible = false
     @Published private(set) var removed: Payment?
@@ -395,7 +395,7 @@ final class PaymentsManagerModel: ObservableObject {
             let result = await Task.detached { try? invoke(connection, request) }.value
             if let result, result.version == 2 {
                 snapshot = result
-                windowTitle = "PaymentsManager"
+                windowTitle = "Payments Manager"
                 error = result.payment_tracked == true ? "tracked" : result.error
                 completion(result)
             } else {

@@ -77,7 +77,7 @@ func TestRender_ShouldKeepHiglobeSubmenu(t *testing.T) {
 	require.Contains(t, got, "--Higlobe · USDC/BRL")
 	require.NotContains(t, got, "Provedores")
 	require.Contains(t, got, "\nHiglobe | image=")
-	require.Contains(t, got, "--PaymentsManager")
+	require.Contains(t, got, "--Payments Manager")
 	require.Contains(t, got, "--Site | href=https://higlobe.com\n")
 	require.Contains(t, got, "---\n--Total mensal estimado: R$ 8.278,41\n")
 	require.Contains(t, got, "param1=--open-paymentsmanager param2=higlobe")

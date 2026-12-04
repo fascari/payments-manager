@@ -13,7 +13,7 @@ struct PaymentsManagerApp: App {
     @StateObject private var model = PaymentsManagerModel()
 
     var body: some Scene {
-        WindowGroup("PaymentsManager") {
+        WindowGroup("Payments Manager") {
             PaymentsManagerView(draft: model)
                 .frame(minWidth: 640, idealWidth: 700, minHeight: 480)
                 .background(PaymentsManagerWindowSizing())

@@ -35,14 +35,14 @@
   "request_invalid": "resposta inválida (HTTP %d)",
   "just_now": "há instantes",
   "ago": "há %s",
-  "paymentsmanager_open": "PaymentsManager",
+  "paymentsmanager_open": "Payments Manager",
   "display": "Exibir na barra",
   "market_quote": "Cotação de mercado · USD/BRL",
   "display_usd": "Cotação USD/BRL",
   "paymentsmanager_total": "Total mensal estimado: R$ %s",
-  "paymentsmanager_no_payments": "Abra o PaymentsManager para adicionar um pagamento.",
-  "paymentsmanager_no_rate": "Nenhuma cotação consultada. Abra o PaymentsManager para atualizar.",
-  "paymentsmanager_failed": "Não foi possível consultar a cotação. Abra o PaymentsManager e tente novamente.",
+  "paymentsmanager_no_payments": "Abra o Payments Manager para adicionar um pagamento.",
+  "paymentsmanager_no_rate": "Nenhuma cotação consultada. Abra o Payments Manager para atualizar.",
+  "paymentsmanager_failed": "Não foi possível consultar a cotação. Abra o Payments Manager e tente novamente.",
   "paymentsmanager_attempted": "Última tentativa falhou em %s",
   "paymentsmanager_rate": "Taxa efetiva de referência: R$ %s por %s",
   "paymentsmanager_checked": "Cotação consultada em %s",
@@ -64,5 +64,5 @@
   "update_incompatible": "A versão %s não está disponível para este Mac.",
   "update_check_failed": "Não foi possível verificar atualizações. Tente novamente mais tarde.",
   "update_install_failed": "Não foi possível instalar a atualização. Tente novamente mais tarde.",
-  "update_installed": "Versão %s instalada. Se o PaymentsManager estiver aberto, feche e abra novamente."
+  "update_installed": "Versão %s instalada. Se o Payments Manager estiver aberto, feche e abra novamente."
 }
