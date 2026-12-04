@@ -33,7 +33,7 @@ mkdir -p "$work/source"
 git archive HEAD | tar -xf - -C "$work/source"
 build_id=$(date -u +%Y%m%d.%H%M%S)
 for arch in arm64 amd64; do
-  binary="$work/usdbrl-darwin-$arch"
+  binary="$work/paymentsmanager-darwin-$arch"
   build "$PWD" "$binary" "$arch"
   build "$work/source" "$work/rebuilt-$arch" "$arch"
   cmp -s "$binary" "$work/rebuilt-$arch" || die "clean rebuild differs for $arch"
@@ -45,20 +45,21 @@ for arch in arm64 amd64; do
 done
 
 if [ "$(uname -m)" = arm64 ]; then
-  [ "$("$work/usdbrl-darwin-arm64" --version)" = "$version" ] || die "arm64 version mismatch"
+  [ "$("$work/paymentsmanager-darwin-arm64" --version)" = "$version" ] || die "arm64 version mismatch"
 fi
 if arch -x86_64 /usr/bin/true 2>/dev/null; then
-  [ "$(arch -x86_64 "$work/usdbrl-darwin-amd64" --version)" = "$version" ] || die "amd64 version mismatch"
+  [ "$(arch -x86_64 "$work/paymentsmanager-darwin-amd64" --version)" = "$version" ] || die "amd64 version mismatch"
 fi
 
-arm_sum=$(checksum "$work/usdbrl-darwin-arm64")
-amd_sum=$(checksum "$work/usdbrl-darwin-amd64")
+arm_sum=$(checksum "$work/paymentsmanager-darwin-arm64")
+amd_sum=$(checksum "$work/paymentsmanager-darwin-amd64")
 bash scripts/build-paymentsmanager.sh "$work/PaymentsManager.app" arm64
 /usr/bin/ditto -c -k --keepParent "$work/PaymentsManager.app" "$work/paymentsmanager.zip"
 paymentsmanager_sum=$(checksum "$work/paymentsmanager.zip")
 sed -E \
   -e "s|^readonly VERSION=.*|readonly VERSION='$version'|" \
   -e "s|^readonly PLUGIN_BUILD=.*|readonly PLUGIN_BUILD='$build_id'|" \
+  -e "s|^readonly PLUGIN_ASSET_PREFIX=.*|readonly PLUGIN_ASSET_PREFIX='paymentsmanager-darwin'|" \
   -e "s|^readonly PLUGIN_SHA256_ARM64=.*|readonly PLUGIN_SHA256_ARM64='$arm_sum'|" \
   -e "s|^readonly PLUGIN_SHA256_AMD64=.*|readonly PLUGIN_SHA256_AMD64='$amd_sum'|" \
   -e "s|^readonly PAYMENTSMANAGER_SHA256=.*|readonly PAYMENTSMANAGER_SHA256='$paymentsmanager_sum'|" install.sh > "$work/install.sh"
@@ -73,7 +74,7 @@ cat "$work/install.sh" > install.sh
 git commit -q -m "Release $version" -- install.sh
 git tag -a "$version" -m "$version"
 git push -q origin main "$version"
-gh release create "$version" install.sh "$work/usdbrl-darwin-arm64" "$work/paymentsmanager.zip" --title "$version" --notes "$(
+gh release create "$version" install.sh "$work/paymentsmanager-darwin-arm64" "$work/paymentsmanager.zip" --title "$version" --notes "$(
   cat <<EOF
 Install or update:
 
@@ -86,7 +87,7 @@ This release supports Apple Silicon only. Intel support will be revisited.
 
 Plugin SHA-256:
 
-- Apple Silicon: \`$arm_sum\`
-- PaymentsManager: \`$paymentsmanager_sum\`
+- PaymentsManager plugin (arm64): \`$arm_sum\`
+- PaymentsManager app: \`$paymentsmanager_sum\`
 EOF
 )"

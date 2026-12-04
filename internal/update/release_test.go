@@ -33,7 +33,7 @@ func (f releaseTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 func TestLatest_ShouldVerifyInstallerForCompatibleRelease(t *testing.T) {
 	const script = "#!/bin/bash\nexit 0\n"
 	digest := fmt.Sprintf("sha256:%x", sha256.Sum256([]byte(script)))
-	metadata := fmt.Sprintf(`{"tag_name":"v2.10.0","assets":[{"name":"install.sh","digest":%q},{"name":"usdbrl-darwin-arm64","digest":%q}]}`, digest, digest)
+	metadata := fmt.Sprintf(`{"tag_name":"v2.10.0","assets":[{"name":"install.sh","digest":%q},{"name":"paymentsmanager-darwin-arm64","digest":%q}]}`, digest, digest)
 	installerBody := script
 	client := new(http.Client{
 		Transport: releaseTransport(func(req *http.Request) (*http.Response, error) {
@@ -72,4 +72,9 @@ func TestLatest_ShouldVerifyInstallerForCompatibleRelease(t *testing.T) {
 	installerBody += "# changed"
 	_, err = release.installer(t.Context(), client)
 	require.ErrorContains(t, err, "checksum mismatch")
+
+	metadata = strings.Replace(metadata, "paymentsmanager-darwin-arm64", "usdbrl-darwin-arm64", 1)
+	legacyRelease, err := Latest(t.Context(), client)
+	require.NoError(t, err)
+	require.False(t, legacyRelease.Supports("arm64"))
 }

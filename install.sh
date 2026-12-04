@@ -4,6 +4,7 @@ umask 077
 # scripts/release.sh replaces these assignments when preparing the release installer.
 readonly VERSION='v2.6.0'
 readonly PLUGIN_BUILD='20261204.185129'
+readonly PLUGIN_ASSET_PREFIX='usdbrl-darwin'
 readonly PLUGIN_SHA256_ARM64='7e8f45074af216a7a2307665c2ca577eea4472163f320cd34ff154b6adf133d5'
 readonly PLUGIN_SHA256_AMD64='c595c467c5e745d9997ed3d47c2179a5eca90bb6abb8c37a96c42c4f8c9c31eb'
 readonly PAYMENTSMANAGER_SHA256='ded5edbe9b52c4c433d49295cab0efbd3ba83e35868115f39f920e86d3b80ba5'
@@ -88,7 +89,7 @@ download_plugin() {
   [ "$expected" != unreleased ] || die "this copy of install.sh is not a release; use --plugin <file>"
   log "Downloading the plugin $VERSION for $arch"
   curl -q -fsSL --proto '=https' --proto-redir '=https' --tlsv1.2 --max-time 60 \
-    -o "$dest" "https://github.com/$REPO/releases/download/$VERSION/usdbrl-darwin-$arch" ||
+    -o "$dest" "https://github.com/$REPO/releases/download/$VERSION/$PLUGIN_ASSET_PREFIX-$arch" ||
     die "download failed"
   sum=$(shasum -a 256 "$dest" | awk '{ print $1 }')
   [ "$sum" = "$expected" ] || die "checksum mismatch: expected $expected, got $sum"

@@ -91,7 +91,7 @@ run_installer() (
       shift
     done
     case $url in
-      "https://github.com/fascari/payments-manager/releases/download/$expected_version/usdbrl-darwin-$target" | \
+      "https://github.com/fascari/payments-manager/releases/download/$expected_version/paymentsmanager-darwin-$target" | \
       "https://github.com/fascari/payments-manager/releases/download/$expected_version/paymentsmanager.zip") ;;
       *) return 1 ;;
     esac
@@ -176,7 +176,7 @@ verify_arch() {
   cache="$HOME/Library/Caches/usdbrl-swiftbar"
   provider="$config/higlobe"
   wrapper="$plugins/usdbrl.5m.sh"
-  expected_version=$("$assets/usdbrl-darwin-$target" --version)
+  expected_version=$("$assets/paymentsmanager-darwin-$target" --version)
 
   mkdir -p "$plugins" "$config" "$cache"
   if run_installer --converter "$work/Converter.app" >"$work/removed-alias.log" 2>&1; then
@@ -216,7 +216,7 @@ verify_arch() {
   [ "$(cat "$wrapper")" = "$old" ]
 
   run_installer
-  cmp "$config/bin/usdbrl" "$assets/usdbrl-darwin-$target"
+  cmp "$config/bin/usdbrl" "$assets/paymentsmanager-darwin-$target"
   if [ -f "$assets/paymentsmanager.zip" ]; then
     local paymentsmanager="$config/PaymentsManager.app" legacy="$config/USD-BRL Payments.app"
     codesign --verify --deep --strict "$paymentsmanager"
@@ -249,7 +249,7 @@ verify_arch() {
   grep -qxF '# <xbar.about>https://github.com/fascari/payments-manager</xbar.about>' "$wrapper"
   build=$(sed -n "s/^readonly PLUGIN_BUILD='\(.*\)'$/\1/p" "$installer")
   if [ -z "$build" ]; then
-    build=$(shasum -a 256 "$assets/usdbrl-darwin-$target" | awk '{ print substr($1, 1, 12) }')
+    build=$(shasum -a 256 "$assets/paymentsmanager-darwin-$target" | awk '{ print substr($1, 1, 12) }')
   fi
   grep -qxF "# <xbar.version>$expected_version (build $build)</xbar.version>" "$wrapper"
   grep -qxF '# <swiftbar.hideAbout>true</swiftbar.hideAbout>' "$wrapper"
@@ -265,10 +265,10 @@ verify_arch() {
   [ ! -e "$cache" ]
   printf 'ok   install, upgrade, actions and uninstall (%s)\n' "$target"
 
-  plugins='' run_installer --plugin "$assets/usdbrl-darwin-$target" --interval 30s
-  cmp "$config/bin/usdbrl" "$assets/usdbrl-darwin-$target"
+  plugins='' run_installer --plugin "$assets/paymentsmanager-darwin-$target" --interval 30s
+  cmp "$config/bin/usdbrl" "$assets/paymentsmanager-darwin-$target"
   wrapper="$HOME/Library/Application Support/SwiftBar/Plugins/usdbrl.30s.sh"
-  build=$(stat -f '%Sm' -t '%Y%m%d.%H%M%S' "$assets/usdbrl-darwin-$target")
+  build=$(stat -f '%Sm' -t '%Y%m%d.%H%M%S' "$assets/paymentsmanager-darwin-$target")
   grep -qxF "# <xbar.version>$expected_version (build $build)</xbar.version>" "$wrapper"
   [ "$("$wrapper" --version)" = "$expected_version" ]
   printf 'ok   local binary and default plugin directory (%s)\n' "$target"
@@ -329,7 +329,7 @@ verify_monthly() {
   marker="$provider/monthly-withdrawals.json.installing"
   backup="$provider/monthly-withdrawals.json.backup"
   paymentsmanager="$config/PaymentsManager.app"
-  binary="$assets/usdbrl-darwin-$target"
+  binary="$assets/paymentsmanager-darwin-$target"
   app="$work/next-paymentsmanager.app"
   previous_app="$work/previous-paymentsmanager.app"
   stage_paymentsmanager "$previous_app" "$binary" previous

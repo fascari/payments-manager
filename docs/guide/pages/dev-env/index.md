@@ -22,7 +22,7 @@ The installer runs these steps and stops at the first failure.
 1. Installs SwiftBar from the official Homebrew cask when `/Applications/SwiftBar.app` is missing.
 2. Checks the code signature, requires the Ameba Labs team ID `X93LWC49WV` and requires Gatekeeper to accept the app as notarized.
 3. Keeps the plugin directory already set in SwiftBar, or sets `~/Library/Application Support/SwiftBar/Plugins` when there is none.
-4. Downloads `usdbrl-darwin-arm64` for Apple Silicon, including under Rosetta, or `usdbrl-darwin-amd64` for Intel. It compares the SHA-256 with the pin in `install.sh` and checks the binary's format, architecture and version.
+4. Downloads `paymentsmanager-darwin-arm64` for Apple Silicon, including under Rosetta, or `paymentsmanager-darwin-amd64` for Intel. It compares the SHA-256 with the pin in `install.sh` and checks the binary's format, architecture and version.
 5. Installs the Go binary at `~/Library/Application Support/usdbrl-swiftbar/bin/usdbrl` and the wrapper `usdbrl.<interval>.sh` in the SwiftBar plugin directory. It opens or refreshes SwiftBar.
 
 Releases with the native PaymentsManager app also install `PaymentsManager.app` in the same support directory. The Dock, the window, and the Higlobe menu call that app PaymentsManager. The installer checks the archive's pinned SHA-256, code signature, bundle identifier, and URL scheme. It replaces the previous `USD-BRL Payments.app` in place. If PaymentsManager was open during an update, quit it and open it again from SwiftBar to load the new version. An update keeps saved payments, the current month, and monthly history. An older monthly file that stored one total per payment becomes one undated prior-balance row for each payment.
@@ -126,7 +126,7 @@ git archive "$version" | tar -xf - -C "$work/source"
 (
   cd "$work/source"
   for arch in arm64 amd64; do
-    binary="usdbrl-darwin-$arch"
+    binary="paymentsmanager-darwin-$arch"
     mise exec -- env GOOS=darwin GOARCH="$arch" GOARM64=v8.0 GOAMD64=v1 \
       CGO_ENABLED=0 GOTOOLCHAIN=local GOWORK=off GOFLAGS='' \
       go build -trimpath -buildvcs=false -ldflags "-s -w -X main.version=$version" \
