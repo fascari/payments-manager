@@ -56,12 +56,13 @@
   "about_close": "Fechar",
   "check_updates": "Verificar atualizações…",
   "update_current": "Você já está usando a versão mais recente.",
+  "update_unknown": "Não é possível comparar a versão instalada com as versões publicadas.",
   "update_available": "A versão %s está disponível. Instalar agora?",
+  "update_available_dev": "A versão %s está disponível. A versão de desenvolvimento instalada pode conter alterações mais recentes. Substituí-la pela versão publicada?",
   "update_accept": "Atualizar",
   "update_cancel": "Agora não",
   "update_incompatible": "A versão %s não está disponível para este Mac.",
   "update_check_failed": "Não foi possível verificar atualizações. Tente novamente mais tarde.",
   "update_install_failed": "Não foi possível instalar a atualização. Tente novamente mais tarde.",
-  "update_installed": "Versão %s instalada. Se o Payments Manager estiver aberto, feche e abra novamente.",
-  "update_dev": "A verificação de atualizações está disponível nas versões publicadas do plugin."
+  "update_installed": "Versão %s instalada. Se o Payments Manager estiver aberto, feche e abra novamente."
 }

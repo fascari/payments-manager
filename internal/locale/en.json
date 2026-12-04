@@ -56,12 +56,13 @@
   "about_close": "Close",
   "check_updates": "Check for updates…",
   "update_current": "You’re already using the latest version.",
+  "update_unknown": "The installed version cannot be compared with published releases.",
   "update_available": "Version %s is available. Install it now?",
+  "update_available_dev": "Version %s is available. The installed development build may contain newer changes. Replace it with the published version?",
   "update_accept": "Update",
   "update_cancel": "Not now",
   "update_incompatible": "Version %s is not available for this Mac.",
   "update_check_failed": "Could not check for updates. Try again later.",
   "update_install_failed": "Could not install the update. Try again later.",
-  "update_installed": "Version %s installed. If Payments Manager is open, quit and reopen it.",
-  "update_dev": "Updates are available from published versions of the plugin."
+  "update_installed": "Version %s installed. If Payments Manager is open, quit and reopen it."
 }

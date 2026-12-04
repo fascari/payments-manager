@@ -35,10 +35,6 @@ func (r Runner) showAbout(ctx context.Context) {
 
 func (r Runner) checkUpdates(ctx context.Context) {
 	s := locale.For(r.language())
-	if !update.ValidVersion(r.cfg.Version) {
-		showUpdateMessage(ctx, s.Text("update_dev"))
-		return
-	}
 	lock, err := filelock.Lock(filepath.Join(r.cfg.ConfigDir, ".update.lock"))
 	if err != nil {
 		showUpdateMessage(ctx, s.Text("update_check_failed"))
@@ -59,9 +55,13 @@ func (r Runner) checkUpdates(ctx context.Context) {
 		return
 	}
 	accept := s.Text("update_accept")
+	prompt := s.Text("update_available")
+	if r.cfg.Version == "dev" {
+		prompt = s.Text("update_available_dev")
+	}
 	selected, err := macosdialog.Show(ctx, macosdialog.Dialog{
 		Title:   updateTitle,
-		Message: fmt.Sprintf(s.Text("update_available"), release.Tag),
+		Message: fmt.Sprintf(prompt, release.Tag),
 		Buttons: []string{s.Text("update_cancel"), accept},
 	})
 	if err != nil || selected != accept {
@@ -75,6 +75,9 @@ func (r Runner) checkUpdates(ctx context.Context) {
 }
 
 func (r Runner) confirmUpdate(ctx context.Context, s locale.Language, release update.Release) string {
+	if r.cfg.Version != "dev" && !update.ValidVersion(r.cfg.Version) {
+		return s.Text("update_unknown")
+	}
 	if !release.NewerThan(r.cfg.Version) {
 		return s.Text("update_current")
 	}

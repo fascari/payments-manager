@@ -44,8 +44,13 @@ func ValidVersion(version string) bool {
 }
 
 func (r Release) NewerThan(version string) bool {
-	return ValidVersion(r.Tag) && ValidVersion(version) &&
-		slices.Compare(versionParts(r.Tag), versionParts(version)) > 0
+	if !ValidVersion(r.Tag) {
+		return false
+	}
+	if !ValidVersion(version) {
+		return version == "dev"
+	}
+	return slices.Compare(versionParts(r.Tag), versionParts(version)) > 0
 }
 
 func versionParts(version string) []int {
