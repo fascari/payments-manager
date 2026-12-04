@@ -29,6 +29,12 @@ Releases with the native converter also install `USD-BRL Payments.app` in the sa
 
 The plugin binary is not notarized. On Apple Silicon the Go linker signs it ad hoc. The installer downloads it with `curl`, which does not add the browser's quarantine attribute. The installer leaves macOS security settings and quarantine attributes alone. Only `--login-item` asks for Automation permission.
 
+## Update from the previous repository
+
+No uninstall or reinstall is needed. Open the plugin's **About** dialog from its menu-bar menu, choose **Check for updates…**, then accept v2.5.0. That transition release installs the plugin and app from the new repository. Later updates come from the new repository too.
+
+The installer updates the existing files in place. Saved payments, the current month, monthly history, alerts, language, cache, and refresh interval stay in their current locations. If the in-app update fails, download `install.sh` from the [latest release](https://github.com/fascari/payments-manager/releases/latest) and run `bash install.sh` without uninstalling first. If the app window is open after updating, quit it and reopen it from the plugin menu.
+
 ### Options
 
 | Option | Effect |
