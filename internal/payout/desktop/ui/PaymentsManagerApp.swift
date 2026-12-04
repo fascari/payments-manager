@@ -3,20 +3,20 @@ import AppKit
 import SwiftUI
 
 extension Notification.Name {
-    static let converterRefit = Notification.Name("usdbrl.converter.refit")
-    static let converterScrollIndicator = Notification.Name("usdbrl.converter.scroll-indicator")
+    static let paymentsmanagerRefit = Notification.Name("usdbrl.paymentsmanager.refit")
+    static let paymentsmanagerScrollIndicator = Notification.Name("usdbrl.paymentsmanager.scroll-indicator")
 }
 
 @main
-struct ConverterApp: App {
-    @NSApplicationDelegateAdaptor(ConverterLifecycle.self) private var lifecycle
-    @StateObject private var model = ConverterModel()
+struct PaymentsManagerApp: App {
+    @NSApplicationDelegateAdaptor(PaymentsManagerLifecycle.self) private var lifecycle
+    @StateObject private var model = PaymentsManagerModel()
 
     var body: some Scene {
-        WindowGroup("Payments Manager") {
-            ConverterView(draft: model)
+        WindowGroup("PaymentsManager") {
+            PaymentsManagerView(draft: model)
                 .frame(minWidth: 640, idealWidth: 700, minHeight: 480)
-                .background(ConverterWindowSizing())
+                .background(PaymentsManagerWindowSizing())
                 .task {
                     lifecycle.model = model
                     model.load()
@@ -31,15 +31,15 @@ struct ConverterApp: App {
     }
 }
 
-private struct ConverterWindowSizing: NSViewRepresentable {
-    func makeNSView(context: Context) -> ConverterWindowSizingView {
-        ConverterWindowSizingView()
+private struct PaymentsManagerWindowSizing: NSViewRepresentable {
+    func makeNSView(context: Context) -> PaymentsManagerWindowSizingView {
+        PaymentsManagerWindowSizingView()
     }
 
-    func updateNSView(_ view: ConverterWindowSizingView, context: Context) {}
+    func updateNSView(_ view: PaymentsManagerWindowSizingView, context: Context) {}
 }
 
-private final class ConverterWindowSizingView: NSView {
+private final class PaymentsManagerWindowSizingView: NSView {
     private var fitting = false
     private var adjustingScroller = false
     private var userSized = false
@@ -59,11 +59,11 @@ private final class ConverterWindowSizingView: NSView {
         center.addObserver(self, selector: #selector(fitWindow(_:)), name: NSWindow.didChangeScreenNotification, object: window)
         center.addObserver(self, selector: #selector(windowResized), name: NSWindow.didResizeNotification, object: window)
         center.addObserver(self, selector: #selector(fitWindow(_:)), name: NSWindow.didEndLiveResizeNotification, object: window)
-        center.addObserver(self, selector: #selector(fitWindow(_:)), name: .converterRefit, object: nil)
+        center.addObserver(self, selector: #selector(fitWindow(_:)), name: .paymentsmanagerRefit, object: nil)
     }
 
     private func applyCompactInitialSize(to window: NSWindow) {
-        let key = "dev.felipeascari.usdbrl.converter.compact-window-size-v1"
+        let key = "dev.felipeascari.usdbrl.paymentsmanager.compact-window-size-v1"
         guard !UserDefaults.standard.bool(forKey: key) else { return }
         UserDefaults.standard.set(true, forKey: key)
         guard window.frame.height > 640, let screen = window.screen else { return }
@@ -129,7 +129,7 @@ private final class ConverterWindowSizingView: NSView {
         }
         guard show != lastIndicator else { return }
         lastIndicator = show
-        NotificationCenter.default.post(name: .converterScrollIndicator, object: nil, userInfo: ["show": show])
+        NotificationCenter.default.post(name: .paymentsmanagerScrollIndicator, object: nil, userInfo: ["show": show])
     }
 
     private func mainScrollView(in view: NSView) -> NSScrollView? {
@@ -148,8 +148,8 @@ private final class ConverterWindowSizingView: NSView {
 }
 
 @MainActor
-final class ConverterLifecycle: NSObject, NSApplicationDelegate {
-    weak var model: ConverterModel?
+final class PaymentsManagerLifecycle: NSObject, NSApplicationDelegate {
+    weak var model: PaymentsManagerModel?
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let model else { return .terminateNow }

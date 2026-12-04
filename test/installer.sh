@@ -67,8 +67,8 @@ run_installer() (
       [ "${3:-}" = "$config/bin/usdbrl" ]; then
       return 1
     fi
-    if [ "${fail_converter:-0}" = 1 ] && [[ ${1:-} == */Converter.app ]] &&
-      [[ ${2:-} == *"USD-BRL Payments.app" ]]; then
+    if [ "${fail_paymentsmanager:-0}" = 1 ] && [[ ${1:-} == */PaymentsManager.app ]] &&
+      [[ ${2:-} == "$config/PaymentsManager.app" ]]; then
       return 1
     fi
     command mv "$@"
@@ -92,7 +92,7 @@ run_installer() (
     done
     case $url in
       "https://github.com/fascari/payments-manager/releases/download/$expected_version/usdbrl-darwin-$target" | \
-      "https://github.com/fascari/payments-manager/releases/download/$expected_version/converter.zip") ;;
+      "https://github.com/fascari/payments-manager/releases/download/$expected_version/paymentsmanager.zip") ;;
       *) return 1 ;;
     esac
     cp "$assets/${url##*/}" "$output"
@@ -114,7 +114,7 @@ run_installer() (
       fi
       reply=$(
         printf '%s\n' '{"version":2,"provider":"higlobe","action":"create-entry","month_token":"legacy-token","entry":{"id":"00000000-0000-0000-0000-000000000002","payment_id":1,"usd":1,"missing_brl":true}}' |
-          USDBRL_CONFIG_DIR="$CONFIG_DIR" USDBRL_CACHE_DIR="$CACHE_DIR" "$binary" --converter-json
+          USDBRL_CONFIG_DIR="$CONFIG_DIR" USDBRL_CACHE_DIR="$CACHE_DIR" "$binary" --paymentsmanager-json
       ) || return 1
       case $reply in
         *'"error":"install-in-progress"'*) ;;
@@ -168,16 +168,22 @@ reject_install() {
 }
 
 verify_arch() {
-  local target=$1 plugins config cache wrapper old expected_version build previous_binary
+  local target=$1 plugins config cache provider wrapper old expected_version build previous_binary
   local HOME="$work/$target/home"
   export HOME
   plugins="$HOME/SwiftBar Plugins"
   config="$HOME/Library/Application Support/usdbrl-swiftbar"
   cache="$HOME/Library/Caches/usdbrl-swiftbar"
+  provider="$config/higlobe"
   wrapper="$plugins/usdbrl.5m.sh"
   expected_version=$("$assets/usdbrl-darwin-$target" --version)
 
   mkdir -p "$plugins" "$config" "$cache"
+  if run_installer --converter "$work/Converter.app" >"$work/removed-alias.log" 2>&1; then
+    printf 'FAIL --converter was accepted\n' >&2
+    return 1
+  fi
+  grep -q '^Usage:' "$work/removed-alias.log"
   fail_wrapper=1 reject_install 'could not install plugin wrapper'
   [ ! -e "$config/bin/usdbrl" ]
   [ ! -e "$plugins/usdbrl.1m.sh" ]
@@ -187,6 +193,13 @@ verify_arch() {
   printf 'en\n' >"$config/lang"
   printf 'above 5.80\n' >"$config/alerts"
   printf 'yahoo\t5.75\t1\t5.80\t5.70\t1795704835\n' >"$cache/last.tsv"
+  mkdir -p "$provider" "$cache/higlobe"
+  printf '{"last_id":1,"entries":[{"id":1,"name":"SM","cents":1000000}]}\n' >"$provider/payments.json"
+  printf '{"months":[{"schema":1,"month":"2026-11"}]}\n' >"$provider/monthly-history.json"
+  printf '{"rate":"5.50","checked":"2026-12-04T12:00:00Z"}\n' >"$cache/higlobe/rate.json"
+  cp "$provider/payments.json" "$work/payments.json"
+  cp "$provider/monthly-history.json" "$work/monthly-history.json"
+  cp "$cache/higlobe/rate.json" "$work/provider-rate.json"
 
   os_version=11.7 reject_install 'macOS 12 or later is required'
   corrupt=1 reject_install 'checksum mismatch'
@@ -204,15 +217,15 @@ verify_arch() {
 
   run_installer
   cmp "$config/bin/usdbrl" "$assets/usdbrl-darwin-$target"
-  if [ -f "$assets/converter.zip" ]; then
-    local converter="$config/USD-BRL Payments.app" legacy="$config/Converter.app"
-    codesign --verify --deep --strict "$converter"
-    mv "$converter" "$legacy"
+  if [ -f "$assets/paymentsmanager.zip" ]; then
+    local paymentsmanager="$config/PaymentsManager.app" legacy="$config/USD-BRL Payments.app"
+    codesign --verify --deep --strict "$paymentsmanager"
+    mv "$paymentsmanager" "$legacy"
     fail_wrapper=1 reject_install 'could not install plugin wrapper'
     codesign --verify --deep --strict "$legacy"
-    [ ! -e "$converter" ]
+    [ ! -e "$paymentsmanager" ]
     run_installer
-    codesign --verify --deep --strict "$converter"
+    codesign --verify --deep --strict "$paymentsmanager"
     [ ! -e "$legacy" ]
   fi
   [ "$(stat -f %Lp "$wrapper")" = 700 ]
@@ -220,6 +233,19 @@ verify_arch() {
   [ "$(cat "$config/lang")" = en ]
   [ "$(cat "$config/alerts")" = 'above 5.80' ]
   [ "$(cut -f2 "$cache/last.tsv")" = 5.75 ]
+  cmp "$provider/payments.json" "$work/payments.json"
+  cmp "$provider/monthly-history.json" "$work/monthly-history.json"
+  cmp "$cache/higlobe/rate.json" "$work/provider-rate.json"
+  [ -x "$wrapper" ]
+  [ -f "$config/USD-BRL Payments.app/Contents/Info.plist" ] && {
+    printf 'FAIL legacy app bundle path remained after install\n' >&2
+    return 1
+  }
+  [ -x "$config/PaymentsManager.app/Contents/MacOS/PaymentsManager" ]
+  if plutil -p "$config/PaymentsManager.app/Contents/Info.plist" | grep -q 'usdbrl-converter'; then
+    printf 'FAIL old URL scheme remains registered\n' >&2
+    return 1
+  fi
   grep -qxF '# <xbar.about>https://github.com/fascari/payments-manager</xbar.about>' "$wrapper"
   build=$(sed -n "s/^readonly PLUGIN_BUILD='\(.*\)'$/\1/p" "$installer")
   if [ -z "$build" ]; then
@@ -248,20 +274,23 @@ verify_arch() {
   printf 'ok   local binary and default plugin directory (%s)\n' "$target"
 }
 
-stage_converter() {
+stage_paymentsmanager() {
   local dest=$1 binary=$2 generation=$3
   rm -rf "$dest"
   mkdir -p "$dest/Contents/MacOS" "$dest/Contents/Resources"
-  cp "$binary" "$dest/Contents/MacOS/Converter"
-  chmod 755 "$dest/Contents/MacOS/Converter"
+  cp "$binary" "$dest/Contents/MacOS/PaymentsManager"
+  chmod 755 "$dest/Contents/MacOS/PaymentsManager"
   printf '%s\n' "$generation" >"$dest/Contents/Resources/generation"
   cat >"$dest/Contents/Info.plist" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleExecutable</key><string>Converter</string>
-  <key>CFBundleIdentifier</key><string>dev.felipeascari.usdbrl.converter</string>
-  <key>CFBundleName</key><string>USD-BRL Payments</string>
+  <key>CFBundleExecutable</key><string>PaymentsManager</string>
+  <key>CFBundleIdentifier</key><string>dev.felipeascari.usdbrl.paymentsmanager</string>
+  <key>CFBundleName</key><string>PaymentsManager</string>
+  <key>CFBundleURLTypes</key><array><dict>
+    <key>CFBundleURLSchemes</key><array><string>usdbrl-paymentsmanager</string></array>
+  </dict></array>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>2.3.4</string>
   <key>LSMinimumSystemVersion</key><string>12.0</string>
@@ -284,13 +313,13 @@ EOF
 }
 
 verify_monthly() {
-  local target=$1 plugins config cache provider tracker marker backup binary app previous_app converter
+  local target=$1 plugins config cache provider tracker marker backup binary app previous_app paymentsmanager
   local month
   local original="$work/original-tracker.json"
   local HOME="$work/monthly/home"
   export HOME
   local monthly_hooks=1
-  local fail_after_migrate=0 fail_binary=0 fail_wrapper=0 fail_converter=0
+  local fail_after_migrate=0 fail_binary=0 fail_wrapper=0 fail_paymentsmanager=0
   local fail_version=0 fail_commit=0 fail_login=0 fail_refresh=0 check_blocked=0
   plugins="$HOME/SwiftBar Plugins"
   config="$HOME/Library/Application Support/usdbrl-swiftbar"
@@ -299,12 +328,12 @@ verify_monthly() {
   tracker="$provider/monthly-withdrawals.json"
   marker="$provider/monthly-withdrawals.json.installing"
   backup="$provider/monthly-withdrawals.json.backup"
-  converter="$config/USD-BRL Payments.app"
+  paymentsmanager="$config/PaymentsManager.app"
   binary="$assets/usdbrl-darwin-$target"
-  app="$work/next-converter.app"
-  previous_app="$work/previous-converter.app"
-  stage_converter "$previous_app" "$binary" previous
-  stage_converter "$app" "$binary" next
+  app="$work/next-paymentsmanager.app"
+  previous_app="$work/previous-paymentsmanager.app"
+  stage_paymentsmanager "$previous_app" "$binary" previous
+  stage_paymentsmanager "$app" "$binary" next
 
   reset_monthly_home() {
     rm -rf "$config" "$plugins" "$cache"
@@ -313,11 +342,11 @@ verify_monthly() {
     chmod 700 "$config/bin/usdbrl"
     printf '#!/bin/bash\n' >"$plugins/usdbrl.1m.sh"
     chmod 700 "$plugins/usdbrl.1m.sh"
-    /usr/bin/ditto "$previous_app" "$converter"
+    /usr/bin/ditto "$previous_app" "$paymentsmanager"
     fail_after_migrate=0
     fail_binary=0
     fail_wrapper=0
-    fail_converter=0
+    fail_paymentsmanager=0
     fail_version=0
     fail_commit=0
     fail_login=0
@@ -331,8 +360,8 @@ verify_monthly() {
       printf 'FAIL %s: binary was not restored\n' "$label" >&2
       return 1
     }
-    [ "$(cat "$converter/Contents/Resources/generation")" = previous ] || {
-      printf 'FAIL %s: converter was not restored\n' "$label" >&2
+    [ "$(cat "$paymentsmanager/Contents/Resources/generation")" = previous ] || {
+      printf 'FAIL %s: paymentsmanager was not restored\n' "$label" >&2
       return 1
     }
     [ "$(cat "$plugins/usdbrl.1m.sh")" = '#!/bin/bash' ] || {
@@ -347,7 +376,7 @@ verify_monthly() {
 
   expect_tracker_rollback() {
     local label=$1
-    if run_installer --plugin "$binary" --converter "$app" --interval 1m >"$work/monthly.log" 2>&1; then
+    if run_installer --plugin "$binary" --paymentsmanager "$app" --interval 1m >"$work/monthly.log" 2>&1; then
       printf 'FAIL %s: install succeeded\n' "$label" >&2
       cat "$work/monthly.log" >&2
       return 1
@@ -368,7 +397,7 @@ verify_monthly() {
   write_legacy_tracker "$provider"
   cp "$tracker" "$original"
   check_blocked=1
-  run_installer --plugin "$binary" --converter "$app" --interval 1m >"$work/monthly.log" 2>&1 || {
+  run_installer --plugin "$binary" --paymentsmanager "$app" --interval 1m >"$work/monthly.log" 2>&1 || {
     printf 'FAIL monthly install\n' >&2
     cat "$work/monthly.log" >&2
     return 1
@@ -379,9 +408,9 @@ verify_monthly() {
   [ ! -e "$marker" ]
   [ ! -e "$backup" ]
   cmp -s "$config/bin/usdbrl" "$binary"
-  [ "$(cat "$converter/Contents/Resources/generation")" = next ]
-  codesign --verify --deep --strict "$converter"
-  printf 'ok   migrate an existing tracker before the converter is current (%s)\n' "$target"
+  [ "$(cat "$paymentsmanager/Contents/Resources/generation")" = next ]
+  codesign --verify --deep --strict "$paymentsmanager"
+  printf 'ok   migrate an existing tracker before the paymentsmanager is current (%s)\n' "$target"
 
   reset_monthly_home
   mkdir -p "$provider"
@@ -397,7 +426,7 @@ EOF
 
   reset_monthly_home
   check_blocked=0
-  run_installer --plugin "$binary" --converter "$app" --interval 1m >"$work/monthly.log" 2>&1 || {
+  run_installer --plugin "$binary" --paymentsmanager "$app" --interval 1m >"$work/monthly.log" 2>&1 || {
     printf 'FAIL install without a tracker\n' >&2
     cat "$work/monthly.log" >&2
     return 1
@@ -423,7 +452,7 @@ EOF
   reset_monthly_home
   mkdir -p "$provider"
   fail_after_migrate=1
-  if run_installer --plugin "$binary" --converter "$app" --interval 1m >"$work/monthly.log" 2>&1; then
+  if run_installer --plugin "$binary" --paymentsmanager "$app" --interval 1m >"$work/monthly.log" 2>&1; then
     printf 'FAIL absent tracker rollback succeeded\n' >&2
     return 1
   fi
@@ -446,8 +475,8 @@ EOF
   reset_monthly_home
   write_legacy_tracker "$provider"
   cp "$tracker" "$original"
-  fail_converter=1
-  expect_tracker_rollback 'converter replacement'
+  fail_paymentsmanager=1
+  expect_tracker_rollback 'paymentsmanager replacement'
   reset_monthly_home
   write_legacy_tracker "$provider"
   cp "$tracker" "$original"
@@ -464,7 +493,7 @@ EOF
   write_legacy_tracker "$provider"
   fail_login=1
   fail_refresh=1
-  if run_installer --plugin "$binary" --converter "$app" --interval 1m --login-item >"$work/monthly.log" 2>&1; then
+  if run_installer --plugin "$binary" --paymentsmanager "$app" --interval 1m --login-item >"$work/monthly.log" 2>&1; then
     printf 'FAIL post-commit refresh was reported as success\n' >&2
     return 1
   fi
@@ -473,7 +502,7 @@ EOF
   [ ! -e "$marker" ]
   [ ! -e "$backup" ]
   cmp -s "$config/bin/usdbrl" "$binary"
-  [ "$(cat "$converter/Contents/Resources/generation")" = next ]
+  [ "$(cat "$paymentsmanager/Contents/Resources/generation")" = next ]
   grep -Fq 'could not add the login item' "$work/monthly.log"
   grep -Fq 'could not refresh SwiftBar' "$work/monthly.log"
   printf 'ok   post-commit refresh failure does not roll back (%s)\n' "$target"

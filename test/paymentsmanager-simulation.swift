@@ -1,7 +1,7 @@
 import Foundation
 
 @main
-struct ConverterSimulationTests {
+struct PaymentsManagerSimulationTests {
     static func main() {
         precondition(manualRate("5,5225") == Decimal(string: "5.5225"))
         precondition(manualRate("5.5225") == Decimal(string: "5.5225"))

@@ -2,7 +2,7 @@ import SwiftUI
 
 @MainActor
 struct HistoryView: View {
-    @ObservedObject var draft: ConverterModel
+    @ObservedObject var draft: PaymentsManagerModel
 
     var body: some View {
         ScrollView {
@@ -13,7 +13,7 @@ struct HistoryView: View {
                         "Closed months show up here. Clear the month, or let the calendar change, and the withdrawals stay in this list."
                     ))
                     .font(.system(size: 14))
-                    .foregroundColor(ConverterChrome.muted)
+                    .foregroundColor(PaymentsManagerChrome.muted)
                 }
                 ForEach(draft.history, id: \.token) { month in
                     archived(month)
@@ -31,7 +31,7 @@ struct HistoryView: View {
         return VStack(alignment: .leading, spacing: 8) {
             Text(monthTitle(month.month))
                 .font(.system(size: 16, weight: .bold))
-                .foregroundColor(ConverterChrome.ink)
+                .foregroundColor(PaymentsManagerChrome.ink)
             HStack(alignment: .top) {
                 figure(draft.text("Total sacado neste mês", "Withdrawn this month"), dollars(sum(rows.map(\.usd))))
                 figure(
@@ -52,7 +52,7 @@ struct HistoryView: View {
                 }
             }
         }
-        .converterCard()
+        .paymentsmanagerCard()
     }
 
     private func paymentRows(_ payment: SavedPayment, entries: [MonthEntry], settled: Bool, received: String?) -> some View {
@@ -60,11 +60,11 @@ struct HistoryView: View {
             HStack {
                 Text(payment.name ?? draft.text("Pagamento \(payment.id)", "Payment \(payment.id)"))
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(ConverterChrome.ink)
+                    .foregroundColor(PaymentsManagerChrome.ink)
                 if settled {
                     Text(draft.text("Quitado", "Settled"))
                         .font(.system(size: 12))
-                        .foregroundColor(ConverterChrome.muted)
+                        .foregroundColor(PaymentsManagerChrome.muted)
                 }
             }
             if let received {
@@ -73,7 +73,7 @@ struct HistoryView: View {
                     "Received in Higlobe on \(displayDate(received))"
                 ))
                 .font(.system(size: 12))
-                .foregroundColor(ConverterChrome.muted)
+                .foregroundColor(PaymentsManagerChrome.muted)
             }
             ForEach(entries) { entry in
                 HStack(alignment: .firstTextBaseline) {
@@ -82,18 +82,18 @@ struct HistoryView: View {
                     Text(dollars(entry.usd)).monospacedDigit()
                     Text(entry.brl.map { money($0) } ?? "—")
                         .monospacedDigit()
-                        .foregroundColor(entry.lacksBRL ? .orange : ConverterChrome.accent)
+                        .foregroundColor(entry.lacksBRL ? .orange : PaymentsManagerChrome.accent)
                 }
                 .font(.system(size: 12))
-                .foregroundColor(ConverterChrome.ink)
+                .foregroundColor(PaymentsManagerChrome.ink)
             }
         }
     }
 
     private func figure(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(title).font(.system(size: 12)).foregroundColor(ConverterChrome.muted)
-            Text(value).font(.system(size: 15, weight: .semibold)).monospacedDigit().foregroundColor(ConverterChrome.ink)
+            Text(title).font(.system(size: 12)).foregroundColor(PaymentsManagerChrome.muted)
+            Text(value).font(.system(size: 15, weight: .semibold)).monospacedDigit().foregroundColor(PaymentsManagerChrome.ink)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

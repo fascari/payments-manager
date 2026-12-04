@@ -1,4 +1,4 @@
-# USD/BRL for SwiftBar
+# PaymentsManager
 
 SwiftBar plugin that shows the USD/BRL exchange rate in the macOS menu bar. The Go plugin checks Yahoo Finance every minute by default, falls back to AwesomeAPI and keeps the last valid quote in a local cache. It runs on macOS 12 or later, on Apple Silicon and Intel.
 
@@ -8,7 +8,7 @@ SwiftBar plugin that shows the USD/BRL exchange rate in the macOS menu bar. The 
 - Keep the last valid quote visible with a stale warning when both sources fail.
 - Set a target such as `5.80` and get a macOS notification once the rate reaches it.
 - Choose **Higlobe · USDC/BRL** under **Show in menu bar** to see the effective rate. When payments are saved, the bar also shows the estimated BRL still left to withdraw this month.
-- **Higlobe → Payments Manager** records each withdrawal on **This month** after the Higlobe receipt date, edits recurring payments in **Settings**, tries one-off amounts in **Simulation**, and keeps closed months in **History** on this Mac. A payment finishes for the cycle when the withdrawn USD reaches its recurring amount.
+- In the Higlobe menu, **PaymentsManager** records each withdrawal on **This month** after the Higlobe receipt date, edits recurring payments in **Settings**, tries one-off amounts in **Simulation**, and keeps closed months in **History** on this Mac. A payment finishes for the cycle when the withdrawn USD reaches its recurring amount.
 - Change the refresh interval or switch between English and Brazilian Portuguese from the menu.
 
 ## Tech stack

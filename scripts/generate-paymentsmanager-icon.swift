@@ -125,6 +125,6 @@ guard
     let png = bitmap.representation(using: .png, properties: [:]),
     CommandLine.arguments.count == 2
 else {
-    fatalError("Could not render converter icon")
+    fatalError("Could not render paymentsmanager icon")
 }
 try png.write(to: URL(fileURLWithPath: CommandLine.arguments[1]))

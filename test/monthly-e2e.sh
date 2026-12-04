@@ -37,7 +37,7 @@ PY
 call() {
   local home=$1
   local payload=$2
-  USDBRL_CONFIG_DIR="$home/config" USDBRL_CACHE_DIR="$home/cache" "$binary" --converter-json <<<"$payload"
+  USDBRL_CONFIG_DIR="$home/config" USDBRL_CACHE_DIR="$home/cache" "$binary" --paymentsmanager-json <<<"$payload"
 }
 
 assert_json() {
@@ -65,7 +65,16 @@ print("ok add")
 payment_id=$(printf '%s' "$added" | python3 -c 'import json,sys; print(json.load(sys.stdin)["payment_id"])')
 token=$(printf '%s' "$added" | python3 -c 'import json,sys; print(json.load(sys.stdin)["monthly"]["token"])')
 
-create=$(call "$home" "{\"version\":2,\"provider\":\"higlobe\",\"action\":\"create-entry\",\"month_token\":\"$token\",\"entry\":{\"id\":\"$entry_id\",\"payment_id\":$payment_id,\"usd\":1000,\"missing_brl\":true}}")
+receipt=$(call "$home" "{\"version\":2,\"provider\":\"higlobe\",\"action\":\"set-receipt\",\"month_token\":\"$token\",\"payment\":{\"id\":$payment_id},\"date\":\"$today\"}")
+assert_json "$receipt" '
+import json,sys
+body=json.load(sys.stdin)
+assert body.get("error") in (None,""), body
+print("ok receipt date")
+'
+token=$(printf '%s' "$receipt" | python3 -c 'import json,sys; print(json.load(sys.stdin)["monthly"]["token"])')
+
+create=$(call "$home" "{\"version\":2,\"provider\":\"higlobe\",\"action\":\"create-entry\",\"month_token\":\"$token\",\"entry\":{\"id\":\"$entry_id\",\"payment_id\":$payment_id,\"usd\":900,\"missing_brl\":true}}")
 assert_json "$create" '
 import json,sys,os
 body=json.load(sys.stdin)
@@ -74,12 +83,12 @@ rows=body["monthly"]["entries"]
 assert len(rows)==1
 assert rows[0]["id"]==os.environ["ENTRY_ID"]
 assert rows[0]["date"]==os.environ["TODAY"]
-assert rows[0]["usd"]==1000
-assert body["monthly"]["estimate"]==0
+assert rows[0]["usd"]==900
+assert body["monthly"]["estimate"]==550
 assert rows[0]["usd"]!=body["monthly"]["estimate"]
 print("ok create")
 '
-retry=$(call "$home" "{\"version\":2,\"provider\":\"higlobe\",\"action\":\"create-entry\",\"month_token\":\"$token\",\"entry\":{\"id\":\"$entry_id\",\"payment_id\":$payment_id,\"usd\":1000,\"missing_brl\":true}}")
+retry=$(call "$home" "{\"version\":2,\"provider\":\"higlobe\",\"action\":\"create-entry\",\"month_token\":\"$token\",\"entry\":{\"id\":\"$entry_id\",\"payment_id\":$payment_id,\"usd\":900,\"missing_brl\":true}}")
 assert_json "$retry" '
 import json,sys
 body=json.load(sys.stdin)
@@ -89,7 +98,7 @@ print("ok retry")
 '
 token=$(printf '%s' "$retry" | python3 -c 'import json,sys; print(json.load(sys.stdin)["monthly"]["token"])')
 
-conflict=$(call "$home" "{\"version\":2,\"provider\":\"higlobe\",\"action\":\"create-entry\",\"month_token\":\"$token\",\"entry\":{\"id\":\"$entry_id\",\"payment_id\":$payment_id,\"usd\":900,\"missing_brl\":true}}")
+conflict=$(call "$home" "{\"version\":2,\"provider\":\"higlobe\",\"action\":\"create-entry\",\"month_token\":\"$token\",\"entry\":{\"id\":\"$entry_id\",\"payment_id\":$payment_id,\"usd\":800,\"missing_brl\":true}}")
 assert_json "$conflict" '
 import json,sys
 body=json.load(sys.stdin)
@@ -97,7 +106,7 @@ assert body.get("error")=="entry-conflict", body
 print("ok conflict")
 '
 
-limit=$(call "$home" "{\"version\":2,\"provider\":\"higlobe\",\"action\":\"create-entry\",\"month_token\":\"$token\",\"entry\":{\"id\":\"$other_id\",\"payment_id\":$payment_id,\"usd\":1,\"missing_brl\":true}}")
+limit=$(call "$home" "{\"version\":2,\"provider\":\"higlobe\",\"action\":\"create-entry\",\"month_token\":\"$token\",\"entry\":{\"id\":\"$other_id\",\"payment_id\":$payment_id,\"usd\":101,\"missing_brl\":true}}")
 assert_json "$limit" '
 import json,sys
 body=json.load(sys.stdin)

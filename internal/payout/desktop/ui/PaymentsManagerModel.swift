@@ -114,14 +114,14 @@ private struct Session: Decodable {
 }
 
 @MainActor
-final class ConverterModel: ObservableObject {
+final class PaymentsManagerModel: ObservableObject {
     @Published var payments: [Payment] = []
     @Published var simulation = ""
     @Published var manualVET = ""
     @Published var keypad: KeypadTarget?
     @Published private(set) var busy = false
     @Published private(set) var error: String?
-    @Published private(set) var windowTitle = "Payments Manager"
+    @Published private(set) var windowTitle = "PaymentsManager"
     @Published var editingWithdrawal = false
     @Published private(set) var amountsVisible = false
     @Published private(set) var removed: Payment?
@@ -181,14 +181,14 @@ final class ConverterModel: ObservableObject {
     }
 
     func select(_ url: URL) {
-        guard url.scheme == "usdbrl-converter", url.host == "open" else { return }
+        guard url.scheme == "usdbrl-paymentsmanager", url.host == "open" else { return }
         load()
     }
 
     func load() {
         observeAmounts()
         let config = Bundle.main.bundleURL.deletingLastPathComponent()
-        guard let data = try? Data(contentsOf: config.appendingPathComponent("converter-session.json")),
+        guard let data = try? Data(contentsOf: config.appendingPathComponent("paymentsmanager-session.json")),
               let session = try? JSONDecoder().decode(Session.self, from: data) else {
             error = "state"
             return
@@ -395,7 +395,7 @@ final class ConverterModel: ObservableObject {
             let result = await Task.detached { try? invoke(connection, request) }.value
             if let result, result.version == 2 {
                 snapshot = result
-                windowTitle = "Payments Manager"
+                windowTitle = "PaymentsManager"
                 error = result.payment_tracked == true ? "tracked" : result.error
                 completion(result)
             } else {
@@ -464,7 +464,7 @@ private func invoke(_ connection: Connection, _ request: Request) throws -> Snap
     let output = Pipe()
     let process = Process()
     process.executableURL = URL(fileURLWithPath: connection.binary)
-    process.arguments = ["--converter-json"]
+    process.arguments = ["--paymentsmanager-json"]
     var environment = ProcessInfo.processInfo.environment
     environment["USDBRL_CACHE_DIR"] = connection.cache
     environment["USDBRL_CONFIG_DIR"] = connection.config

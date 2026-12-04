@@ -6,7 +6,7 @@ readonly VERSION='v2.5.0'
 readonly PLUGIN_BUILD='20261204.140738'
 readonly PLUGIN_SHA256_ARM64='76a6e7ca6b251cb631ac482787fdce183b0da6c5bd08faf99eef253682dba40e'
 readonly PLUGIN_SHA256_AMD64='5a634fb8c20fd8447d0939f479ea6a83723a77ac7e878232e9f286c41d72007e'
-readonly CONVERTER_SHA256='95a57f67374201780ce1debc8c831031e380b3d5f922463dc2a31af4531b6820'
+readonly PAYMENTSMANAGER_SHA256='95a57f67374201780ce1debc8c831031e380b3d5f922463dc2a31af4531b6820'
 readonly RELEASE_ARCH='arm64'
 
 readonly REPO='fascari/payments-manager'
@@ -30,13 +30,13 @@ die() {
 usage() {
   cat <<'EOF'
 Usage:
-  install.sh [--login-item] [--interval <n>] [--plugin <file>] [--converter <app>]
+  install.sh [--login-item] [--interval <n>] [--plugin <file>] [--paymentsmanager <app>]
   install.sh --uninstall
 
   --login-item     also start SwiftBar at login (macOS may ask for Automation permission)
   --interval <n>   refresh interval (30s, 1m, 5m, 1h...); keeps the installed one, or 1m
   --plugin <file>  install a local Go binary instead of downloading the release asset
-  --converter <app>  install a local converter app alongside a local plugin
+  --paymentsmanager <app>  install a local paymentsmanager app alongside a local plugin
   --uninstall      remove the plugin and its cache and settings, keeping SwiftBar
 EOF
 }
@@ -156,34 +156,34 @@ cleanup_install() {
   [ -z "$staged_wrapper" ] || rm -f "$staged_wrapper"
   [ -z "$staged_binary" ] || rm -f "$staged_binary"
   rm -f "$work_dir/plugin"
-  rm -rf "$work_dir/Converter.app" "$work_dir/converter.zip"
+  rm -rf "$work_dir/PaymentsManager.app" "$work_dir/paymentsmanager.zip"
   rmdir "$work_dir"
 }
 
-prepare_converter() {
+prepare_paymentsmanager() {
   local work=$1 local_app=$2 local_plugin=$3 sum
   if [ -n "$local_app" ]; then
-    [ -n "$local_plugin" ] || die "--converter requires --plugin"
-    /usr/bin/ditto "$local_app" "$work/Converter.app"
-  elif [ -z "$local_plugin" ] && [ "$CONVERTER_SHA256" != unreleased ]; then
+    [ -n "$local_plugin" ] || die "--paymentsmanager requires --plugin"
+    /usr/bin/ditto "$local_app" "$work/PaymentsManager.app"
+  elif [ -z "$local_plugin" ] && [ "$PAYMENTSMANAGER_SHA256" != unreleased ]; then
     curl -q -fsSL --proto '=https' --proto-redir '=https' --tlsv1.2 --max-time 60 \
-      -o "$work/converter.zip" "https://github.com/$REPO/releases/download/$VERSION/converter.zip" ||
-      die "converter download failed"
-    sum=$(shasum -a 256 "$work/converter.zip" | awk '{ print $1 }')
-    [ "$sum" = "$CONVERTER_SHA256" ] || die "converter checksum mismatch"
-    /usr/bin/ditto -x -k "$work/converter.zip" "$work"
+      -o "$work/paymentsmanager.zip" "https://github.com/$REPO/releases/download/$VERSION/paymentsmanager.zip" ||
+      die "paymentsmanager download failed"
+    sum=$(shasum -a 256 "$work/paymentsmanager.zip" | awk '{ print $1 }')
+    [ "$sum" = "$PAYMENTSMANAGER_SHA256" ] || die "paymentsmanager checksum mismatch"
+    /usr/bin/ditto -x -k "$work/paymentsmanager.zip" "$work"
   else
     return 0
   fi
-  [ -x "$work/Converter.app/Contents/MacOS/Converter" ] || die "converter executable missing"
-  codesign --verify --deep --strict "$work/Converter.app" || die "invalid converter signature"
+  [ -x "$work/PaymentsManager.app/Contents/MacOS/PaymentsManager" ] || die "paymentsmanager executable missing"
+  codesign --verify --deep --strict "$work/PaymentsManager.app" || die "invalid paymentsmanager signature"
 }
 
-cleanup_converter_stage() {
+cleanup_paymentsmanager_stage() {
   local stage=$1
   [ -n "$stage" ] || return 0
   if [ -e "$stage/previous" ] || [ -L "$stage/previous" ]; then
-    log "Previous converter preserved at $stage/previous"
+    log "Previous paymentsmanager preserved at $stage/previous"
     return 0
   fi
   rm -rf "$stage"
@@ -199,27 +199,31 @@ restore_wrappers() {
   rmdir "$stage"
 }
 
-replace_with_converter() {
+replace_with_paymentsmanager() {
   local staged=$1 staged_wrapper=$2 wrapper=$3
-  local app="$CONFIG_DIR/USD-BRL Payments.app" backup="$CONVERTER_STAGE/previous"
-  local previous="$app"
-  if [ ! -e "$app" ] && [ ! -L "$app" ]; then
-    previous="$CONFIG_DIR/Converter.app"
+  local app="$CONFIG_DIR/PaymentsManager.app"
+  local old_app="$CONFIG_DIR/USD-BRL Payments.app"
+  local backup="$PAYMENTSMANAGER_STAGE/previous"
+  local previous=''
+  if [ -e "$app" ] || [ -L "$app" ]; then
+    previous=$app
+  elif [ -e "$old_app" ] || [ -L "$old_app" ]; then
+    previous=$old_app
   fi
-  if [ -e "$previous" ] || [ -L "$previous" ]; then
-    mv "$previous" "$backup" || die "could not back up the converter"
+  if [ -n "$previous" ]; then
+    mv "$previous" "$backup" || die "could not back up the paymentsmanager"
   fi
-  if mv "$CONVERTER_STAGE/Converter.app" "$app"; then
+  if mv "$PAYMENTSMANAGER_STAGE/PaymentsManager.app" "$app"; then
     if (replace_plugin "$staged" "$staged_wrapper" "$wrapper"); then
-      rm -rf "$backup"
+      rm -rf "$backup" "$old_app"
       return
     fi
-    mv "$app" "$CONVERTER_STAGE/Converter.app" || die "could not move the new converter out of the way"
+    mv "$app" "$PAYMENTSMANAGER_STAGE/PaymentsManager.app" || die "could not move the new paymentsmanager out of the way"
   fi
   if [ -e "$backup" ] || [ -L "$backup" ]; then
-    mv "$backup" "$previous" || die "could not restore the converter from $backup"
+    mv "$backup" "$previous" || die "could not restore the paymentsmanager from $backup"
   fi
-  die "could not install converter and plugin"
+  die "could not install paymentsmanager and plugin"
 }
 
 add_login_item() {
@@ -294,13 +298,13 @@ readonly MONTHLY_TRACKER='monthly-withdrawals.json'
 readonly MONTHLY_BACKUP='monthly-withdrawals.json.backup'
 readonly MONTHLY_MARKER='monthly-withdrawals.json.installing'
 
-converter_action() {
+paymentsmanager_action() {
   local binary=$1 action=$2 reply
   reply=$(
     printf '%s\n' "{\"version\":2,\"provider\":\"higlobe\",\"action\":\"${action}\"}" |
       USDBRL_CONFIG_DIR="$CONFIG_DIR" \
       USDBRL_CACHE_DIR="$CACHE_DIR" \
-      "$binary" --converter-json
+      "$binary" --paymentsmanager-json
   ) || return 1
   [ -n "$reply" ] || return 1
   case $reply in
@@ -315,11 +319,11 @@ migrate_monthly_tracker() {
   else
     printf '0\n' >"$record"
   fi
-  converter_action "$binary" migrate
+  paymentsmanager_action "$binary" migrate
 }
 
 commit_monthly_install() {
-  converter_action "$1" commit-install
+  paymentsmanager_action "$1" commit-install
 }
 
 after_monthly_migration() {
@@ -327,24 +331,26 @@ after_monthly_migration() {
 }
 
 verify_staged_components() {
-  local binary=$1 wrapper=$2 converter=$3
+  local binary=$1 wrapper=$2 app=$3 executable identifier scheme
   "$binary" --version >/dev/null || return 1
   bash -n "$wrapper" || return 1
-  if [ -n "$converter" ]; then
-    codesign --verify --deep --strict "$converter" || return 1
-    [ -x "$converter/Contents/MacOS/Converter" ] || return 1
-  fi
+  [ -n "$app" ] || return 0
+  codesign --verify --deep --strict "$app" || return 1
+  executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist") || return 1
+  identifier=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist") || return 1
+  scheme=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:0' "$app/Contents/Info.plist") || return 1
+  [ "$executable" = PaymentsManager ] || return 1
+  [ "$identifier" = dev.felipeascari.usdbrl.paymentsmanager ] || return 1
+  [ "$scheme" = usdbrl-paymentsmanager ] || return 1
+  [ -x "$app/Contents/MacOS/PaymentsManager" ]
 }
 
 verify_installed_components() {
-  local binary=$1 wrapper=$2 display_version=$3 converter=$4 expected=$5 got
+  local binary=$1 wrapper=$2 display_version=$3 app=$4 expected=$5 got
   got=$("$binary" --version) || return 1
   [ "$got" = "$expected" ] || return 1
   grep -qxF "# <xbar.version>$display_version</xbar.version>" "$wrapper" || return 1
-  if [ -n "$converter" ]; then
-    codesign --verify --deep --strict "$converter" || return 1
-    [ -x "$converter/Contents/MacOS/Converter" ] || return 1
-  fi
+  verify_staged_components "$binary" "$wrapper" "$app"
 }
 
 save_component_snapshots() {
@@ -358,12 +364,12 @@ save_component_snapshots() {
   if [ -e "$wrapper" ]; then
     cp -p "$wrapper" "$snapshot/wrapper"
   fi
-  if [ -e "$CONFIG_DIR/USD-BRL Payments.app" ]; then
+  if [ -e "$CONFIG_DIR/PaymentsManager.app" ]; then
+    /usr/bin/ditto "$CONFIG_DIR/PaymentsManager.app" "$snapshot/app"
+    printf '%s\n' "$CONFIG_DIR/PaymentsManager.app" >"$snapshot/app-path"
+  elif [ -e "$CONFIG_DIR/USD-BRL Payments.app" ]; then
     /usr/bin/ditto "$CONFIG_DIR/USD-BRL Payments.app" "$snapshot/app"
     printf '%s\n' "$CONFIG_DIR/USD-BRL Payments.app" >"$snapshot/app-path"
-  elif [ -e "$CONFIG_DIR/Converter.app" ]; then
-    /usr/bin/ditto "$CONFIG_DIR/Converter.app" "$snapshot/app"
-    printf '%s\n' "$CONFIG_DIR/Converter.app" >"$snapshot/app-path"
   fi
 }
 
@@ -382,7 +388,7 @@ restore_component_snapshots() {
   else
     rm -f "$wrapper"
   fi
-  rm -rf "$CONFIG_DIR/USD-BRL Payments.app" "$CONFIG_DIR/Converter.app"
+  rm -rf "$CONFIG_DIR/PaymentsManager.app" "$CONFIG_DIR/USD-BRL Payments.app"
   if [ -d "$snapshot/app" ] && [ -f "$snapshot/app-path" ]; then
     app_path=$(cat "$snapshot/app-path")
     /usr/bin/ditto "$snapshot/app" "$app_path"
@@ -428,7 +434,7 @@ install_plugin() (
   require_supported_macos
 
   work_dir=$(mktemp -d)
-  local CONVERTER_STAGE=''
+  local PAYMENTSMANAGER_STAGE=''
   local wrapper_stage=''
   monthly_file="$CONFIG_DIR/$MONTHLY_DIR/$MONTHLY_TRACKER"
   monthly_backup="$CONFIG_DIR/$MONTHLY_DIR/$MONTHLY_BACKUP"
@@ -449,11 +455,11 @@ install_plugin() (
     rm -rf "$component_snapshot"
     restore_wrappers "$wrapper_stage" "${plugin_dir:-}"
     cleanup_install "$work_dir" "$staged_binary" "$staged_wrapper"
-    cleanup_converter_stage "$CONVERTER_STAGE"
+    cleanup_paymentsmanager_stage "$PAYMENTSMANAGER_STAGE"
   }
   trap install_cleanup EXIT
   prepare_binary "$work_dir/plugin" "$local_plugin"
-  prepare_converter "$work_dir" "${local_converter:-}" "$local_plugin"
+  prepare_paymentsmanager "$work_dir" "${local_paymentsmanager:-}" "$local_plugin"
   if [ -n "$local_plugin" ]; then
     build=$(stat -f '%Sm' -t '%Y%m%d.%H%M%S' -- "$local_plugin")
   elif [ -z "$build" ]; then
@@ -491,12 +497,12 @@ install_plugin() (
     [ "$existing" = "$wrapper" ] && continue
     mv "$existing" "$wrapper_stage/${existing##*/}" || die "could not stage previous wrapper"
   done
-  if [ -d "$work_dir/Converter.app" ]; then
-    CONVERTER_STAGE=$(mktemp -d "$CONFIG_DIR/.converter-install.XXXXXX")
-    /usr/bin/ditto "$work_dir/Converter.app" "$CONVERTER_STAGE/Converter.app"
+  if [ -d "$work_dir/PaymentsManager.app" ]; then
+    PAYMENTSMANAGER_STAGE=$(mktemp -d "$CONFIG_DIR/.paymentsmanager-install.XXXXXX")
+    /usr/bin/ditto "$work_dir/PaymentsManager.app" "$PAYMENTSMANAGER_STAGE/PaymentsManager.app"
     # Verify the staged pair before migration, and keep the previous components until commit.
-    verify_staged_components "$staged_binary" "$staged_wrapper" "$CONVERTER_STAGE/Converter.app" ||
-      die "could not verify the staged plugin and converter"
+    verify_staged_components "$staged_binary" "$staged_wrapper" "$PAYMENTSMANAGER_STAGE/PaymentsManager.app" ||
+      die "could not verify the staged plugin and paymentsmanager"
     expected_binary_version=$("$staged_binary" --version) || die "could not run the staged plugin"
     save_component_snapshots "$component_snapshot" "$CONFIG_DIR/bin/usdbrl" "$wrapper"
     # A backup left after commit is an older pre-image. Drop it unless an install is still open.
@@ -516,11 +522,11 @@ install_plugin() (
     fi
     after_monthly_migration "$staged_binary" "$monthly_file" "$monthly_marker" "$monthly_backup" ||
       die "monthly migration was rejected"
-    replace_with_converter "$staged_binary" "$staged_wrapper" "$wrapper"
+    replace_with_paymentsmanager "$staged_binary" "$staged_wrapper" "$wrapper"
     components_replaced=1
     verify_installed_components \
       "$CONFIG_DIR/bin/usdbrl" "$wrapper" "$display_version" \
-      "$CONFIG_DIR/USD-BRL Payments.app" "$expected_binary_version" ||
+      "$CONFIG_DIR/PaymentsManager.app" "$expected_binary_version" ||
       die "installed component version mismatch"
     if commit_monthly_install "$CONFIG_DIR/bin/usdbrl"; then
       install_committed=1
@@ -582,8 +588,8 @@ main() {
         local_plugin=${2:?--plugin needs a file}
         shift
         ;;
-      --converter)
-        local_converter=${2:?--converter needs an app}
+      --paymentsmanager)
+        local_paymentsmanager=${2:?--paymentsmanager needs an app}
         shift
         ;;
       --uninstall) mode=uninstall ;;

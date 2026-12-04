@@ -2,13 +2,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-dest=${1:-$PWD/bin/Converter.app}
+dest=${1:-$PWD/bin/PaymentsManager.app}
 target=${2:-$(uname -m)}
-work=$(mktemp -d "$(dirname "$dest")/.converter-build.XXXXXX")
+work=$(mktemp -d "$(dirname "$dest")/.paymentsmanager-build.XXXXXX")
 trap 'rm -rf "$work"' EXIT
-app="$work/Converter.app"
-iconset="$work/Converter.iconset"
-icon="$work/Converter.png"
+app="$work/PaymentsManager.app"
+iconset="$work/PaymentsManager.iconset"
+icon="$work/PaymentsManager.png"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$iconset"
 src=internal/payout/desktop/ui
 cp "$src/Info.plist" "$app/Contents/Info.plist"
@@ -17,7 +17,7 @@ for strings in "$src"/*.lproj/InfoPlist.strings; do
   mkdir -p "$app/Contents/Resources/$lang"
   cp "$strings" "$app/Contents/Resources/$lang/InfoPlist.strings"
 done
-swift scripts/generate-converter-icon.swift "$icon"
+swift scripts/generate-paymentsmanager-icon.swift "$icon"
 for size in 16 32 128 256 512; do
   doubled=$((size * 2))
   sips -z "$size" "$size" "$icon" \
@@ -25,12 +25,12 @@ for size in 16 32 128 256 512; do
   sips -z "$doubled" "$doubled" "$icon" \
     --out "$iconset/icon_${size}x${size}@2x.png" >/dev/null
 done
-iconutil -c icns "$iconset" -o "$app/Contents/Resources/Converter.icns"
+iconutil -c icns "$iconset" -o "$app/Contents/Resources/PaymentsManager.icns"
 
 build() {
   swiftc -target "$1-apple-macos12.0" -O -parse-as-library "$src"/*.swift -o "$2"
 }
-binary="$app/Contents/MacOS/Converter"
+binary="$app/Contents/MacOS/PaymentsManager"
 case $target in
   universal)
     build arm64 "$work/arm64"

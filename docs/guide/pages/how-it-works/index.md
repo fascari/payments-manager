@@ -84,7 +84,7 @@ Requests carry the URL, an `Accept` header and the user agent `usdbrl-swiftbar/1
 
 ## Higlobe withdrawals
 
-Payment estimates, the current month, and local history live in `internal/payout`. The root package owns the calculations and the saved month. `provider` fetches rates, `desktop` serves the converter protocol and contains the SwiftUI sources, and `internal/menu` owns the provider submenu and the menu-bar summary. The plugin supplies the market quote and dispatches commands.
+Payment estimates, the current month, and local history live in `internal/payout`. The root package owns the calculations and the saved month. `provider` fetches rates, `desktop` serves the paymentsmanager protocol and contains the SwiftUI sources, and `internal/menu` owns the provider submenu and the menu-bar summary. The plugin supplies the market quote and dispatches commands.
 
 Higlobe state stays on this Mac.
 
@@ -93,11 +93,11 @@ Higlobe state stays on this Mac.
 - Closed months are `monthly-history.json` in that same directory.
 - The rate cache is `~/Library/Caches/usdbrl-swiftbar/higlobe/rate.json`.
 
-Choose **Show in menu bar**, then **Higlobe · USDC/BRL**, to show the effective rate. With saved payments, the bar also shows the estimated BRL still left to withdraw this month. A settled payment is left out of that estimate. When nothing is left, the bar shows ≈ R$ 0.00. **Hide total from menu bar**, or the eye next to **Update rate** in Payments Manager, masks the amounts in the window and the total in the menu bar. The rate stays visible in the menu bar. Switching back to **USD/BRL rate** does not delete payments or withdrawals.
+Choose **Show in menu bar**, then **Higlobe · USDC/BRL**, to show the effective rate. With saved payments, the bar also shows the estimated BRL still left to withdraw this month. A settled payment is left out of that estimate. When nothing is left, the bar shows ≈ R$ 0.00. **Hide total from menu bar**, or the eye next to **Update rate** in PaymentsManager, masks the amounts in the window and the total in the menu bar. The rate stays visible in the menu bar. Switching back to **USD/BRL rate** does not delete payments or withdrawals.
 
 Amounts are visible while their fields or the numeric keypad are being edited. Check the menu bar after changing visibility in the window, since SwiftBar handles the refresh separately.
 
-**Higlobe**, then **Payments Manager**, opens the window in the plugin language. The installed file remains `USD-BRL Payments.app`.
+**Higlobe**, then **PaymentsManager**, opens the window in the plugin language. The installed app is `PaymentsManager.app`.
 
 **This month** lists each withdrawal and shows the BRL estimate for each full recurring payment at the current reference rate. The estimate is not the remaining balance after withdrawals. Before the first withdrawal of a payment, set the date that USD arrived in the Higlobe account. That date is kept with the month. A row has a date, a USD amount, and an optional BRL amount. A row without BRL is marked on the month. Data saved before rows existed stays as **Prior balance**, and the update does not invent a date. **Split withdrawal** separates a dated amount from that balance. The monthly limit blocks a new withdrawal above what is left, and a smaller edit or a removal still works. When the recorded USD reaches the recurring amount, that payment is finished for this cycle. The next month starts again after you set the Higlobe receipt date. **Clear month** copies the withdrawals and the receipt date into **History** and empties the current month. Recurring amounts stay. When the calendar month changes, the previous month is archived the same way.
 

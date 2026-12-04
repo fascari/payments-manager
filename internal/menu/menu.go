@@ -90,7 +90,7 @@ func (r renderer) quote(q quote.Quote) {
 }
 
 func (r renderer) bar(label, color string) bool {
-	if converted, style, active := r.conversionBar(); active {
+	if converted, style, active := r.paymentsManagerBar(); active {
 		r.out.line(converted, style)
 		r.out.separator()
 		r.totalVisibility(r.selectedProvider().ShowTotal)

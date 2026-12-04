@@ -37,8 +37,8 @@ run = [
   "bash -n test/installer.sh",
   "bash -n scripts/release.sh",
   "bash -n scripts/parity.sh",
-  "bash -n scripts/build-converter.sh",
-  "shellcheck -s bash install.sh test/smoke.sh test/installer.sh scripts/release.sh scripts/parity.sh scripts/build-converter.sh",
+  "bash -n scripts/build-paymentsmanager.sh",
+  "shellcheck -s bash install.sh test/smoke.sh test/installer.sh scripts/release.sh scripts/parity.sh scripts/build-paymentsmanager.sh",
 ]
 
 [tasks.test]
@@ -52,7 +52,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 swiftc -parse-as-library internal/payout/desktop/ui/Visibility.swift test/visibility-ui.swift -o "$tmp/visibility"
 "$tmp/visibility"
-swiftc -parse-as-library internal/payout/desktop/ui/Simulation.swift test/converter-simulation.swift -o "$tmp/simulation"
+swiftc -parse-as-library internal/payout/desktop/ui/Simulation.swift test/paymentsmanager-simulation.swift -o "$tmp/simulation"
 "$tmp/simulation"
 '''
 
@@ -65,12 +65,12 @@ run = "bash test/smoke.sh"
 [tasks.install]
 description = "Install SwiftBar if needed and this working copy of the plugin (extra flags go to install.sh)"
 # noinspection TomlUnresolvedReference
-depends = ["build", "check", "build-converter"]
-run = "bash install.sh --plugin bin/usdbrl --converter bin/Converter.app"
+depends = ["build", "check", "build-paymentsmanager"]
+run = "bash install.sh --plugin bin/usdbrl --paymentsmanager bin/PaymentsManager.app"
 
-[tasks.build-converter]
-description = "Build the SwiftUI payment converter for this Mac"
-run = "mkdir -p bin && bash scripts/build-converter.sh"
+[tasks.build-paymentsmanager]
+description = "Build the PaymentsManager SwiftUI app for this Mac"
+run = "mkdir -p bin && bash scripts/build-paymentsmanager.sh"
 
 [tasks.uninstall]
 description = "Remove the plugin, its cache and settings (keeps SwiftBar)"

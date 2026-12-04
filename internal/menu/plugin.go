@@ -135,12 +135,12 @@ func (a Plugin) Handle(ctx context.Context, action Action, id string) {
 		a.setDisplay(Display(id))
 		return
 	}
-	if action != OpenConverter {
+	if action != OpenPaymentsManager {
 		return
 	}
 	source := a.providerByID(id)
 	if source.ID == "" {
 		return
 	}
-	_ = a.openConverter(ctx, source.ID)
+	_ = a.openPaymentsManager(ctx, source.ID)
 }

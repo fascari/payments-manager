@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	Flag       = "--converter-json"
+	Flag       = "--paymentsmanager-json"
 	Version    = 2
 	maxRequest = 4096
 )

@@ -31,7 +31,7 @@ func (v ProviderView) Active() bool {
 	return v.Provider.ID != "" && string(v.Display) == v.Provider.ID
 }
 
-func (r renderer) conversionBar() (string, string, bool) {
+func (r renderer) paymentsManagerBar() (string, string, bool) {
 	v := r.selectedProvider()
 	if !v.Active() {
 		return "", "", false
@@ -92,25 +92,25 @@ func (r renderer) providers() {
 	}
 	r.displayMenu()
 	for _, view := range r.v.Providers {
-		r.conversionMenu(view)
+		r.paymentsManagerMenu(view)
 	}
 }
 
-func (r renderer) conversionMenu(v ProviderView) {
+func (r renderer) paymentsManagerMenu(v ProviderView) {
 	params := []string(nil)
 	if len(v.Icon) > 0 {
 		params = append(params, "image="+base64.StdEncoding.EncodeToString(v.Icon))
 	}
 	r.out.line(v.Provider.Name, params...)
-	r.conversionAction(OpenConverter, v.Provider.ID, r.s.Text("conversion_open"))
+	r.paymentsManagerAction(OpenPaymentsManager, v.Provider.ID, r.s.Text("paymentsmanager_open"))
 	if v.Provider.Link != "" {
-		r.providerItem(r.s.Text("conversion_link"), "href="+v.Provider.Link)
+		r.providerItem(r.s.Text("paymentsmanager_link"), "href="+v.Provider.Link)
 	}
 	r.out.separator()
 	if v.ShowTotal && v.HasTotal && v.Active() {
-		r.providerItem(fmt.Sprintf(r.s.Text("conversion_total"), r.s.Cents(v.Total)))
+		r.providerItem(fmt.Sprintf(r.s.Text("paymentsmanager_total"), r.s.Cents(v.Total)))
 	}
-	r.conversionStatus(v)
+	r.paymentsManagerStatus(v)
 }
 
 func (r renderer) totalVisibility(shown bool) {
@@ -122,24 +122,24 @@ func (r renderer) totalVisibility(shown bool) {
 	r.out.line(r.s.Text(label), append(params, "sfimage="+icon, "terminal=false", "refresh=true")...)
 }
 
-func (r renderer) conversionStatus(v ProviderView) {
+func (r renderer) paymentsManagerStatus(v ProviderView) {
 	if v.Rate == "" {
 		if v.Failed {
-			r.providerItem(r.s.Text("conversion_failed"), warnColor)
+			r.providerItem(r.s.Text("paymentsmanager_failed"), warnColor)
 			r.failedAttempt(v)
 			return
 		}
-		r.providerItem(r.s.Text("conversion_no_rate"))
+		r.providerItem(r.s.Text("paymentsmanager_no_rate"))
 		return
 	}
 	if v.Payments > 0 && !v.HasTotal {
-		r.providerItem(fmt.Sprintf(r.s.Text("conversion_invalid_amount"), v.Provider.Currency), warnColor)
+		r.providerItem(fmt.Sprintf(r.s.Text("paymentsmanager_invalid_amount"), v.Provider.Currency), warnColor)
 	}
-	r.providerItem(fmt.Sprintf(r.s.Text("conversion_rate"), r.s.Decimal(formatProviderRate(v.Rate)), v.Provider.Currency))
+	r.providerItem(fmt.Sprintf(r.s.Text("paymentsmanager_rate"), r.s.Decimal(formatProviderRate(v.Rate)), v.Provider.Currency))
 	location := cmp.Or(r.v.Location, time.Local)
-	r.providerItem(fmt.Sprintf(r.s.Text("conversion_checked"), r.s.Stamp(v.Checked, location)))
+	r.providerItem(fmt.Sprintf(r.s.Text("paymentsmanager_checked"), r.s.Stamp(v.Checked, location)))
 	if v.Stale {
-		r.providerItem(r.s.Text("conversion_stale"), warnColor)
+		r.providerItem(r.s.Text("paymentsmanager_stale"), warnColor)
 	}
 	if v.Failed {
 		r.failedAttempt(v)
@@ -157,7 +157,7 @@ func formatProviderRate(raw string) string {
 func (r renderer) failedAttempt(v ProviderView) {
 	if !v.Attempted.IsZero() {
 		location := cmp.Or(r.v.Location, time.Local)
-		r.providerItem(fmt.Sprintf(r.s.Text("conversion_attempted"), r.s.Stamp(v.Attempted, location)))
+		r.providerItem(fmt.Sprintf(r.s.Text("paymentsmanager_attempted"), r.s.Stamp(v.Attempted, location)))
 	}
 }
 
@@ -165,7 +165,7 @@ func (r renderer) providerItem(label string, params ...string) {
 	r.out.line("--"+label, params...)
 }
 
-func (r renderer) conversionAction(action Action, id, label string) {
+func (r renderer) paymentsManagerAction(action Action, id, label string) {
 	params := command(r.v.Plugin, action, id)
 	params = append(params, "sfimage=calculator")
 	r.providerItem(label, append(params, "terminal=false", "refresh=true")...)

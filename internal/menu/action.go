@@ -7,10 +7,10 @@ const (
 	ActionRemoveAlert Action = "--remove-alert"
 	ActionClearAlerts Action = "--clear-alerts"
 
-	OpenConverter Action = "--open-converter"
-	SetDisplay    Action = "--set-display"
-	SetTotal      Action = "--set-total-visibility"
-	About         Action = "--about"
+	OpenPaymentsManager Action = "--open-paymentsmanager"
+	SetDisplay          Action = "--set-display"
+	SetTotal            Action = "--set-total-visibility"
+	About               Action = "--about"
 
 	DisplayUSD Display = "usd"
 

@@ -33,7 +33,7 @@ private struct MonthFitKey: PreferenceKey {
 }
 
 @MainActor
-struct ConverterView: View {
+struct PaymentsManagerView: View {
     private enum Section: Hashable {
         case month
         case history
@@ -54,7 +54,7 @@ struct ConverterView: View {
             }
         }
     }
-    @ObservedObject var draft: ConverterModel
+    @ObservedObject var draft: PaymentsManagerModel
     @FocusState private var focusedField: Field?
     @StateObject private var sectionSelection = SectionSelection()
     @StateObject private var monthChrome = MonthChrome()
@@ -79,11 +79,11 @@ struct ConverterView: View {
                     Text(errorMessage(error)).font(.system(size: 12)).foregroundColor(.orange)
                     if error == "month-conflict" || error == "month-unknown" || error == "entry-conflict" || error == "entry-not-found" {
                         Button(draft.text("Recarregar saques", "Reload withdrawals")) { draft.syncMonth() }
-                            .buttonStyle(ConverterPill())
+                            .buttonStyle(PaymentsManagerPill())
                     }
                     if error == "conflict" {
                         Button(draft.text("Descartar e recarregar", "Discard and reload")) { draft.reload() }
-                            .buttonStyle(ConverterPill())
+                            .buttonStyle(PaymentsManagerPill())
                     }
                 }
             }
@@ -93,8 +93,8 @@ struct ConverterView: View {
         }
         .padding(16)
         .frame(minWidth: 640, idealWidth: 700, minHeight: 480, alignment: .topLeading)
-        .background(ConverterChrome.page)
-        .tint(ConverterChrome.accent)
+        .background(PaymentsManagerChrome.page)
+        .tint(PaymentsManagerChrome.accent)
         .sheet(item: $draft.keypad) { target in
             NumericKeypad(
                 value: keypadValue(target),
@@ -109,7 +109,7 @@ struct ConverterView: View {
                 draft.keypad = nil
                 if case .payment(let id) = target { draft.save(id) }
             }
-            .tint(ConverterChrome.accent)
+            .tint(PaymentsManagerChrome.accent)
         }
         .onChange(of: focusedField) { new in
             if let old = previousFocus.field?.payment, old != new?.payment, draft.keypad == nil {
@@ -158,10 +158,10 @@ struct ConverterView: View {
         }
         .onChange(of: sectionSelection.selected) { _ in
             DispatchQueue.main.async {
-                NotificationCenter.default.post(name: .converterRefit, object: nil)
+                NotificationCenter.default.post(name: .paymentsmanagerRefit, object: nil)
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .converterScrollIndicator)) { note in
+        .onReceive(NotificationCenter.default.publisher(for: .paymentsmanagerScrollIndicator)) { note in
             let show = note.userInfo?["show"] as? Bool ?? false
             if monthChrome.showsIndicator != show { monthChrome.showsIndicator = show }
         }
@@ -173,7 +173,6 @@ struct ConverterView: View {
                 tab(draft.text("Este mês", "This month"), .month)
                 tab(draft.text("Histórico", "History"), .history)
             }
-            tab(draft.text("Ajustes", "Settings"), .settings)
             tab(draft.text("Simulação", "Simulation"), .simulation)
             Spacer(minLength: 0)
         }
@@ -183,7 +182,20 @@ struct ConverterView: View {
 
     private func tab(_ title: String, _ section: Section) -> some View {
         Button(title) { sectionSelection.selected = section }
-            .buttonStyle(ConverterPill(filled: sectionSelection.selected == section))
+            .buttonStyle(PaymentsManagerPill(filled: sectionSelection.selected == section))
+    }
+
+    private var settingsTab: some View {
+        let title = draft.text("Ajustes", "Settings")
+        return Button {
+            sectionSelection.selected = sectionSelection.selected == .settings ? .month : .settings
+        } label: {
+            Image(systemName: "gearshape")
+                .frame(width: 16, height: 16)
+        }
+        .buttonStyle(PaymentsManagerPill(filled: sectionSelection.selected == .settings))
+        .help(title)
+        .accessibilityLabel(title)
     }
 
     @StateObject private var previousFocus = PreviousFocus()
@@ -204,12 +216,12 @@ struct ConverterView: View {
     private var heading: some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Payments Manager")
+                Text("PaymentsManager")
                     .font(.system(size: 20, weight: .bold))
-                    .foregroundColor(ConverterChrome.ink)
+                    .foregroundColor(PaymentsManagerChrome.ink)
                 Text("\(draft.providerName)  ·  \(draft.paymentCurrency) → BRL")
                     .font(.system(size: 13))
-                    .foregroundColor(ConverterChrome.muted)
+                    .foregroundColor(PaymentsManagerChrome.muted)
             }
             Spacer(minLength: 8)
             Button {
@@ -219,11 +231,12 @@ struct ConverterView: View {
                     .font(.system(size: 13, weight: .semibold))
                     .frame(width: 18, height: 18)
             }
-            .buttonStyle(ConverterPill())
+            .buttonStyle(PaymentsManagerPill())
             .help(amountVisibilityLabel)
             .accessibilityLabel(amountVisibilityLabel)
+            settingsTab
             Button(draft.text("Atualizar cotação", "Update rate")) { draft.refresh() }
-                .buttonStyle(ConverterPill(filled: true))
+                .buttonStyle(PaymentsManagerPill(filled: true))
                 .disabled(!draft.ready || draft.busy)
         }
     }
@@ -240,16 +253,16 @@ struct ConverterView: View {
                 if let month = draft.monthly {
                     Text(monthTitle(month.month))
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(ConverterChrome.muted)
+                        .foregroundColor(PaymentsManagerChrome.muted)
                 }
                 Text(estimateLabel)
                     .font(.system(size: 12))
-                    .foregroundColor(ConverterChrome.muted)
+                    .foregroundColor(PaymentsManagerChrome.muted)
             }
             Text(estimate.map(money) ?? "—")
                 .font(.system(size: 28, weight: .bold, design: .rounded))
                 .monospacedDigit()
-                .foregroundColor(ConverterChrome.accent)
+                .foregroundColor(PaymentsManagerChrome.accent)
             HStack(alignment: .top, spacing: 12) {
                 if let month = draft.monthly {
                     monthFigure(draft.text("Total sacado neste mês", "Withdrawn this month"), dollars(monthWithdrawn(month)))
@@ -262,10 +275,10 @@ struct ConverterView: View {
                         Text(draft.stale ? draft.text("Cotação desatualizada", "Rate is out of date") :
                              draft.text("Última consulta", "Last checked"))
                             .font(.system(size: 12))
-                            .foregroundColor(draft.stale ? .orange : ConverterChrome.muted)
+                            .foregroundColor(draft.stale ? .orange : PaymentsManagerChrome.muted)
                         Text(checked.formatted(.dateTime.day().month(.abbreviated).year().hour().minute().locale(language)))
                             .font(.system(size: 15, weight: .semibold))
-                            .foregroundColor(ConverterChrome.ink)
+                            .foregroundColor(PaymentsManagerChrome.ink)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -278,8 +291,8 @@ struct ConverterView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(ConverterChrome.card, in: RoundedRectangle(cornerRadius: 12))
-        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(ConverterChrome.line) }
+        .background(PaymentsManagerChrome.card, in: RoundedRectangle(cornerRadius: 12))
+        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(PaymentsManagerChrome.line) }
     }
 
     @ViewBuilder
@@ -303,7 +316,7 @@ struct ConverterView: View {
                 Text(draft.text("A cotação é uma referência e pode diferir da taxa no saque.",
                                 "The quote is a reference and may differ from the withdrawal rate."))
                     .font(.system(size: 12))
-                    .foregroundColor(ConverterChrome.muted)
+                    .foregroundColor(PaymentsManagerChrome.muted)
             }
             .background(GeometryReader { proxy in
                 Color.clear.preference(
@@ -321,7 +334,7 @@ struct ConverterView: View {
             let viewport = fit.viewport
             DispatchQueue.main.async {
                 NotificationCenter.default.post(
-                    name: .converterRefit,
+                    name: .paymentsmanagerRefit,
                     object: nil,
                     userInfo: ["content": content, "viewport": viewport]
                 )
@@ -396,8 +409,8 @@ struct ConverterView: View {
 
     private func monthFigure(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(title).font(.system(size: 12)).foregroundColor(ConverterChrome.muted)
-            Text(value).font(.system(size: 15, weight: .semibold)).monospacedDigit().foregroundColor(ConverterChrome.ink)
+            Text(title).font(.system(size: 12)).foregroundColor(PaymentsManagerChrome.muted)
+            Text(value).font(.system(size: 15, weight: .semibold)).monospacedDigit().foregroundColor(PaymentsManagerChrome.ink)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -406,11 +419,11 @@ struct ConverterView: View {
 
     private func rateLabel(_ label: String, value: Decimal?, unit: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(label).font(.system(size: 12)).foregroundColor(ConverterChrome.muted)
+            Text(label).font(.system(size: 12)).foregroundColor(PaymentsManagerChrome.muted)
             Text(rateText(value, unit: unit))
                 .font(.system(size: 15, weight: .semibold))
                 .monospacedDigit()
-                .foregroundColor(ConverterChrome.ink)
+                .foregroundColor(PaymentsManagerChrome.ink)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -420,18 +433,18 @@ struct ConverterView: View {
             HStack {
                 Text(draft.text("Pagamentos mensais", "Monthly payments"))
                     .font(.system(size: 16, weight: .bold))
-                    .foregroundColor(ConverterChrome.ink)
+                    .foregroundColor(PaymentsManagerChrome.ink)
                 Spacer()
                 if draft.removed != nil {
                     Button(draft.text("Desfazer remoção", "Undo removal")) { draft.undo() }
-                        .buttonStyle(ConverterPill())
+                        .buttonStyle(PaymentsManagerPill())
                 }
                 Button {
                     focusedField = .amount(draft.add())
                 } label: {
                     Label(draft.text("Adicionar pagamento", "Add payment"), systemImage: "plus")
                 }
-                .buttonStyle(ConverterPill(filled: true))
+                .buttonStyle(PaymentsManagerPill(filled: true))
             }
             VStack(spacing: 8) {
                 HStack {
@@ -448,12 +461,12 @@ struct ConverterView: View {
                         TextField(draft.text("Pagamento", "Payment") + " \(index + 1)", text: $payment.name)
                             .focused($focusedField, equals: .name(payment.id))
                             .onSubmit { draft.save(payment.id) }
-                            .converterFieldChrome()
+                            .paymentsmanagerFieldChrome()
                         HStack(spacing: 4) {
                             TextField(draft.text("0,00", "0.00"), text: $payment.amount)
                                 .focused($focusedField, equals: .amount(payment.id))
                                 .onSubmit { draft.save(payment.id) }
-                                .converterFieldChrome(
+                                .paymentsmanagerFieldChrome(
                                     unit: draft.paymentCurrency,
                                     concealed: concealField(payment.amount, equals: .amount(payment.id))
                                 )
@@ -466,7 +479,7 @@ struct ConverterView: View {
                         .frame(width: 196)
                         if !showsMonthlySection {
                             Text(output(payment.amount))
-                                .foregroundColor(draft.amount(payment.amount) != nil ? ConverterChrome.accent : ConverterChrome.muted)
+                                .foregroundColor(draft.amount(payment.amount) != nil ? PaymentsManagerChrome.accent : PaymentsManagerChrome.muted)
                                 .font(.system(size: 14, weight: .semibold))
                                 .monospacedDigit()
                                 .frame(width: 146, alignment: .trailing)
@@ -478,7 +491,7 @@ struct ConverterView: View {
                                 Image(systemName: "checkmark.circle.fill")
                             }
                             .buttonStyle(.borderless)
-                            .foregroundColor(ConverterChrome.accent)
+                            .foregroundColor(PaymentsManagerChrome.accent)
                             .help(draft.text("Salvar pagamento", "Save payment"))
                         }
                         Button(role: .destructive) {
@@ -487,18 +500,18 @@ struct ConverterView: View {
                             Image(systemName: "trash")
                         }
                         .buttonStyle(.borderless)
-                        .foregroundColor(ConverterChrome.muted)
+                        .foregroundColor(PaymentsManagerChrome.muted)
                         .frame(width: 27)
                         .help(draft.text("Remover pagamento", "Remove payment"))
                     }
                 }
                 if draft.payments.isEmpty {
                     Text(draft.text("Adicione um pagamento para calcular o total.", "Add a payment to calculate the total."))
-                        .foregroundColor(ConverterChrome.muted)
+                        .foregroundColor(PaymentsManagerChrome.muted)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .converterCard(padding: 12)
+            .paymentsmanagerCard(padding: 12)
         }
         .disabled(!draft.ready || draft.busy)
     }
@@ -512,7 +525,7 @@ struct ConverterView: View {
         return VStack(alignment: .leading, spacing: 8) {
             Text(draft.text("Simulação avulsa", "Quick simulation"))
                 .font(.system(size: 16, weight: .bold))
-                .foregroundColor(ConverterChrome.ink)
+                .foregroundColor(PaymentsManagerChrome.ink)
             HStack(spacing: 8) {
                 TextField(draft.text("0,00", "0.00"), text: $draft.simulation)
                     .focused($focusedField, equals: .simulation)
@@ -523,7 +536,7 @@ struct ConverterView: View {
                             draft.simulation = previous
                         }
                     }
-                    .converterFieldChrome(
+                    .paymentsmanagerFieldChrome(
                         unit: draft.paymentCurrency,
                         concealed: concealField(draft.simulation, equals: .simulation)
                     )
@@ -534,15 +547,15 @@ struct ConverterView: View {
             }
             Text(draft.text("Simular com VET da Higlobe", "Simulate with Higlobe VET"))
                 .font(.system(size: 16, weight: .bold))
-                .foregroundColor(ConverterChrome.ink)
+                .foregroundColor(PaymentsManagerChrome.ink)
                 .padding(.top, 6)
             HStack(spacing: 8) {
                 TextField(draft.text("Ex.: 5,5225", "e.g. 5.5225"), text: $draft.manualVET)
                     .focused($focusedField, equals: .vet)
                     .accessibilityLabel(draft.text("VET manual", "Manual VET"))
-                    .converterFieldChrome(unit: vetUnit, concealed: concealField(draft.manualVET, equals: .vet))
+                    .paymentsmanagerFieldChrome(unit: vetUnit, concealed: concealField(draft.manualVET, equals: .vet))
                 Button(draft.text("Limpar", "Clear")) { draft.manualVET = "" }
-                    .buttonStyle(ConverterPill())
+                    .buttonStyle(PaymentsManagerPill())
                     .disabled(draft.manualVET.isEmpty)
             }
             if !draft.manualVET.isEmpty && rate == nil {
@@ -555,11 +568,11 @@ struct ConverterView: View {
                     HStack {
                         Text(paymentTitle(payment, index: index))
                             .font(.system(size: 14))
-                            .foregroundColor(ConverterChrome.ink)
+                            .foregroundColor(PaymentsManagerChrome.ink)
                         Spacer(minLength: 8)
                         Text(rate.map { atRate(payment.amount, rate: $0) } ?? "—")
                             .font(.system(size: 15, weight: .semibold))
-                            .foregroundColor(ConverterChrome.accent)
+                            .foregroundColor(PaymentsManagerChrome.accent)
                     }
                 }
             }
@@ -567,24 +580,24 @@ struct ConverterView: View {
                 HStack {
                     Text(draft.text("Total simulado", "Simulated total"))
                         .font(.system(size: 15, weight: .bold))
-                        .foregroundColor(ConverterChrome.ink)
+                        .foregroundColor(PaymentsManagerChrome.ink)
                     Spacer(minLength: 8)
                     Text(result.map(money) ?? "—")
                         .font(.system(size: 18, weight: .bold, design: .rounded))
-                        .foregroundColor(result == nil ? ConverterChrome.muted : ConverterChrome.accent)
+                        .foregroundColor(result == nil ? PaymentsManagerChrome.muted : PaymentsManagerChrome.accent)
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
-                .background(RoundedRectangle(cornerRadius: 8).fill(ConverterChrome.accent.opacity(result == nil ? 0.06 : 0.16)))
+                .background(RoundedRectangle(cornerRadius: 8).fill(PaymentsManagerChrome.accent.opacity(result == nil ? 0.06 : 0.16)))
             }
             Text(draft.text(
                 "Não entra no total. A VET é temporária e não altera a cotação ou a barra do SwiftBar.",
                 "Excluded from the total. The VET is temporary and does not change the rate or the SwiftBar menu bar."
             ))
             .font(.system(size: 12))
-            .foregroundColor(ConverterChrome.muted)
+            .foregroundColor(PaymentsManagerChrome.muted)
         }
-        .converterCard(padding: 12)
+        .paymentsmanagerCard(padding: 12)
     }
 
     private func paymentTitle(_ payment: Payment, index: Int) -> String {
@@ -604,15 +617,15 @@ struct ConverterView: View {
         Text(text)
             .font(.system(size: 22, weight: .bold, design: .rounded))
             .monospacedDigit()
-            .foregroundColor(emphasize ? ConverterChrome.accent : ConverterChrome.muted)
+            .foregroundColor(emphasize ? PaymentsManagerChrome.accent : PaymentsManagerChrome.muted)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
-            .background(RoundedRectangle(cornerRadius: 8).fill(ConverterChrome.accent.opacity(emphasize ? 0.16 : 0.06)))
+            .background(RoundedRectangle(cornerRadius: 8).fill(PaymentsManagerChrome.accent.opacity(emphasize ? 0.16 : 0.06)))
     }
 
     private func columnTitle(_ title: String) -> Text {
-        Text(title).font(.system(size: 12, weight: .semibold)).foregroundColor(ConverterChrome.muted)
+        Text(title).font(.system(size: 12, weight: .semibold)).foregroundColor(PaymentsManagerChrome.muted)
     }
 
     private var calculatorIcon: some View {
@@ -656,7 +669,7 @@ struct ConverterView: View {
             calculatorIcon
         }
         .buttonStyle(.plain)
-        .foregroundColor(ConverterChrome.ink)
+        .foregroundColor(PaymentsManagerChrome.ink)
         .help(draft.text("Abrir teclado numérico", "Open numeric keypad"))
         .accessibilityLabel(label)
     }
@@ -686,12 +699,12 @@ struct ConverterView: View {
     }
 
     private func errorMessage(_ error: String) -> String {
-        converterError(draft, error)
+        paymentsmanagerError(draft, error)
     }
 }
 
 @MainActor
-func converterError(_ draft: ConverterModel, _ error: String) -> String {
+func paymentsmanagerError(_ draft: PaymentsManagerModel, _ error: String) -> String {
     switch error {
     case "rate": return draft.text("Falha ao consultar a cotação.", "Could not update the rate.")
     case "conflict": return draft.text("O pagamento mudou em outra janela.", "The payment changed in another window.")
@@ -706,7 +719,7 @@ func converterError(_ draft: ConverterModel, _ error: String) -> String {
     case "entry-conflict": return draft.text("Este saque já foi registrado com outro valor. Recarregue antes de tentar de novo.", "This withdrawal was already recorded with different values. Reload before trying again.")
     case "entry-not-found": return draft.text("O saque não está mais neste mês.", "That withdrawal is no longer in this month.")
     case "install-in-progress": return draft.text("A atualização dos saques ainda não terminou. Tente de novo em instantes.", "The withdrawal update is not finished yet. Try again in a moment.")
-    case "version": return draft.text("O conversor e o plugin estão em versões diferentes.", "The converter and the plugin are different versions.")
+    case "version": return draft.text("O PaymentsManager e o plugin estão em versões diferentes.", "PaymentsManager and the plugin have different versions.")
     case "pending": return draft.text("Conclua as edições antes de trocar de provedor.", "Finish editing before switching providers.")
     case "invalid": return draft.text("Confira o nome e o valor do pagamento.", "Check the payment name and amount.")
     case "privacy-write": return draft.text("Não foi possível salvar a privacidade. Os valores podem continuar visíveis.", "Could not save privacy settings. Amounts may still be visible.")
@@ -717,20 +730,20 @@ func converterError(_ draft: ConverterModel, _ error: String) -> String {
 }
 
 extension View {
-    func converterCard(padding: CGFloat = 12) -> some View {
+    func paymentsmanagerCard(padding: CGFloat = 12) -> some View {
         self
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(ConverterChrome.card, in: RoundedRectangle(cornerRadius: 12))
-            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(ConverterChrome.line) }
+            .background(PaymentsManagerChrome.card, in: RoundedRectangle(cornerRadius: 12))
+            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(PaymentsManagerChrome.line) }
     }
 
-    func converterFieldChrome(unit: String = "", concealed: Bool = false) -> some View {
-        modifier(ConverterFieldChrome(unit: unit, concealed: concealed))
+    func paymentsmanagerFieldChrome(unit: String = "", concealed: Bool = false) -> some View {
+        modifier(PaymentsManagerFieldChrome(unit: unit, concealed: concealed))
     }
 }
 
-enum ConverterChrome {
+enum PaymentsManagerChrome {
     static let page = Color(red: 18.0 / 255, green: 17.0 / 255, blue: 15.0 / 255)
     static let card = Color(red: 28.0 / 255, green: 27.0 / 255, blue: 25.0 / 255)
     static let accent = Color(red: 125.0 / 255, green: 206.0 / 255, blue: 196.0 / 255)
@@ -740,13 +753,13 @@ enum ConverterChrome {
     static let line = Color.white.opacity(0.08)
 }
 
-struct ConverterPill: ButtonStyle {
+struct PaymentsManagerPill: ButtonStyle {
     var filled = false
-    var color = ConverterChrome.ink
+    var color = PaymentsManagerChrome.ink
     var compact = false
 
     func makeBody(configuration: Configuration) -> some View {
-        ConverterPillLabel(
+        PaymentsManagerPillLabel(
             filled: filled,
             color: color,
             compact: compact,
@@ -756,7 +769,7 @@ struct ConverterPill: ButtonStyle {
     }
 }
 
-private struct ConverterPillLabel: View {
+private struct PaymentsManagerPillLabel: View {
     var filled: Bool
     var color: Color
     var compact: Bool
@@ -770,13 +783,13 @@ private struct ConverterPillLabel: View {
             .lineLimit(1)
             .padding(.horizontal, compact ? 8 : 12)
             .padding(.vertical, compact ? 4 : 6)
-            .foregroundColor(filled ? ConverterChrome.buttonInk : color)
-            .background(Capsule().fill(filled ? ConverterChrome.ink : Color.white.opacity(0.08)))
+            .foregroundColor(filled ? PaymentsManagerChrome.buttonInk : color)
+            .background(Capsule().fill(filled ? PaymentsManagerChrome.ink : Color.white.opacity(0.08)))
             .opacity(!isEnabled ? 0.4 : (pressed ? 0.75 : 1))
     }
 }
 
-private struct ConverterFieldChrome: ViewModifier {
+private struct PaymentsManagerFieldChrome: ViewModifier {
     var unit: String
     var concealed: Bool
 
@@ -793,20 +806,20 @@ private struct ConverterFieldChrome: ViewModifier {
         content
             .textFieldStyle(.plain)
             .font(.system(size: 14))
-            .foregroundColor(concealed ? .clear : ConverterChrome.ink)
+            .foregroundColor(concealed ? .clear : PaymentsManagerChrome.ink)
             .padding(.leading, 10)
             .padding(.vertical, 7)
             .padding(.trailing, unit.isEmpty ? 10 : 92)
             .background(
                 RoundedRectangle(cornerRadius: 8)
                     .fill(Color.white.opacity(0.03))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(ConverterChrome.line))
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(PaymentsManagerChrome.line))
             )
             .overlay(alignment: .leading) {
                 if concealed {
                     Text("****")
                         .font(.system(size: 14))
-                        .foregroundColor(ConverterChrome.ink)
+                        .foregroundColor(PaymentsManagerChrome.ink)
                         .padding(.leading, 10)
                         .allowsHitTesting(false)
                 }
@@ -815,7 +828,7 @@ private struct ConverterFieldChrome: ViewModifier {
                 if !unit.isEmpty {
                     Text(unit)
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(ConverterChrome.muted)
+                        .foregroundColor(PaymentsManagerChrome.muted)
                         .padding(.trailing, 10)
                         .allowsHitTesting(false)
                 }
@@ -886,8 +899,8 @@ private struct NumericKeypad: View {
         }
         .padding(16)
         .frame(width: 250)
-        .background(ConverterChrome.page)
-        .foregroundColor(ConverterChrome.ink)
+        .background(PaymentsManagerChrome.page)
+        .foregroundColor(PaymentsManagerChrome.ink)
     }
 
     private func press(_ key: String) {

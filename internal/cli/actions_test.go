@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/mock"
@@ -9,8 +10,31 @@ import (
 	"github.com/fascari/payments-manager/internal/cli/mocks"
 	"github.com/fascari/payments-manager/internal/locale"
 	"github.com/fascari/payments-manager/internal/menu"
+	"github.com/fascari/payments-manager/internal/payout/desktop"
 	"github.com/fascari/payments-manager/internal/quote"
 )
+
+func TestDesktopAction_ShouldAcceptOnlyPaymentsManagerFlag(t *testing.T) {
+	runner := New(config(t), Dependencies{})
+	stdin := os.Stdin
+	defer func() {
+		os.Stdin = stdin
+	}()
+	input, output, err := os.Pipe()
+	require.NoError(t, err)
+	require.NoError(t, output.Close())
+	t.Cleanup(func() {
+		require.NoError(t, input.Close())
+	})
+	os.Stdin = input
+
+	got := runner.Run(t.Context(), []string{"--paymentsmanager-json"})
+
+	require.Contains(t, got, `"version":2`)
+	require.Contains(t, got, `"error":"invalid"`)
+	require.Empty(t, runner.Run(t.Context(), []string{"--converter-json"}))
+	require.Equal(t, "--paymentsmanager-json", desktop.Flag)
+}
 
 func TestAddAlert_ShouldRetryInvalidDialogInput(t *testing.T) {
 	cfg := config(t)

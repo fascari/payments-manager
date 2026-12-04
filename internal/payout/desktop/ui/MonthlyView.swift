@@ -39,7 +39,7 @@ private final class MonthlyPresentation: ObservableObject {
 
 @MainActor
 struct MonthlyView: View {
-    @ObservedObject var draft: ConverterModel
+    @ObservedObject var draft: PaymentsManagerModel
     @StateObject private var presentation = MonthlyPresentation()
 
     var body: some View {
@@ -116,7 +116,7 @@ struct MonthlyView: View {
                 presentation.resetToken = month.token
                 presentation.confirmingReset = true
             }
-            .buttonStyle(ConverterPill())
+            .buttonStyle(PaymentsManagerPill())
             .disabled(!active)
         }
     }
@@ -135,19 +135,19 @@ struct MonthlyView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(name)
                         .font(.system(size: 15, weight: .bold))
-                        .foregroundColor(ConverterChrome.ink)
+                        .foregroundColor(PaymentsManagerChrome.ink)
                     if finished {
                         Text(draft.text("Ciclo encerrado", "Finished this cycle"))
                             .font(.system(size: 12))
-                            .foregroundColor(ConverterChrome.accent)
+                            .foregroundColor(PaymentsManagerChrome.accent)
                     } else if settled {
                         Text(draft.text("Quitado neste mês", "Settled this month"))
                             .font(.system(size: 12))
-                            .foregroundColor(ConverterChrome.muted)
+                            .foregroundColor(PaymentsManagerChrome.muted)
                     } else if entries.isEmpty {
                         Text(draft.text("Nenhum saque neste mês.", "No withdrawals this month."))
                             .font(.system(size: 12))
-                            .foregroundColor(ConverterChrome.muted)
+                            .foregroundColor(PaymentsManagerChrome.muted)
                     }
                 }
                 Spacer(minLength: 8)
@@ -158,7 +158,7 @@ struct MonthlyView: View {
                         receipt: month.receivedDate(payment) ?? ""
                     )
                 }
-                .buttonStyle(ConverterPill(filled: true, compact: true))
+                .buttonStyle(PaymentsManagerPill(filled: true, compact: true))
                 .disabled(!received || settled || remaining == 0)
                 .help(recordHelp(received: received, settled: settled, remaining: remaining))
             }
@@ -184,7 +184,7 @@ struct MonthlyView: View {
                     "Next month, set the Higlobe receipt date to start again."
                 ))
                 .font(.system(size: 12))
-                .foregroundColor(ConverterChrome.accent)
+                .foregroundColor(PaymentsManagerChrome.accent)
             }
             if entries.contains(where: \.lacksBRL) {
                 Text(draft.text("Há saque sem BRL informado.", "A withdrawal has no BRL amount."))
@@ -195,7 +195,7 @@ struct MonthlyView: View {
                 entryRow(entry, payment: payment, month: month)
             }
         }
-        .converterCard(padding: 10)
+        .paymentsmanagerCard(padding: 10)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(name)
     }
@@ -221,17 +221,17 @@ struct MonthlyView: View {
         return HStack(alignment: .center, spacing: 8) {
             Text(entry.prior ? draft.text("Saldo anterior", "Prior balance") : displayDate(entry.date))
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundColor(ConverterChrome.ink)
+                .foregroundColor(PaymentsManagerChrome.ink)
                 .lineLimit(1)
             Spacer(minLength: 8)
             Text(dollars(entry.usd))
                 .font(.system(size: 13))
                 .monospacedDigit()
-                .foregroundColor(ConverterChrome.ink)
+                .foregroundColor(PaymentsManagerChrome.ink)
             Text(brl)
                 .font(.system(size: 13, weight: .semibold))
                 .monospacedDigit()
-                .foregroundColor(entry.lacksBRL ? .orange : ConverterChrome.accent)
+                .foregroundColor(entry.lacksBRL ? .orange : PaymentsManagerChrome.accent)
             if entry.prior && entry.usd > 0 {
                 Button(draft.text("Separar saque", "Split withdrawal")) {
                     presentation.splitting = SplitForm(
@@ -239,7 +239,7 @@ struct MonthlyView: View {
                         token: month.token, month: month.month, receipt: month.receivedDate(payment) ?? ""
                     )
                 }
-                .buttonStyle(ConverterPill(compact: true))
+                .buttonStyle(PaymentsManagerPill(compact: true))
             }
             Button(draft.text("Editar", "Edit")) {
                 presentation.editor = EntryForm(
@@ -248,12 +248,12 @@ struct MonthlyView: View {
                     receipt: month.receivedDate(payment) ?? ""
                 )
             }
-            .buttonStyle(ConverterPill(compact: true))
+            .buttonStyle(PaymentsManagerPill(compact: true))
             Button(draft.text("Remover", "Remove"), role: .destructive) {
                 presentation.monthToken = month.token
                 presentation.removing = entry
             }
-            .buttonStyle(ConverterPill(color: .orange, compact: true))
+            .buttonStyle(PaymentsManagerPill(color: .orange, compact: true))
         }
         .accessibilityElement(children: .combine)
     }
@@ -301,17 +301,17 @@ struct MonthlyView: View {
         return HStack(spacing: 8) {
             Text(draft.text("Recebido na Higlobe", "Received in Higlobe"))
                 .font(.system(size: 12))
-                .foregroundColor(ConverterChrome.muted)
+                .foregroundColor(PaymentsManagerChrome.muted)
             if let stored {
                 Text(displayDate(stored))
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(ConverterChrome.ink)
+                    .foregroundColor(PaymentsManagerChrome.ink)
                 receiptButton(draft.text("Alterar", "Change"), payment: payment, month: month, entries: entries)
                 if entries.isEmpty {
                     Button(draft.text("Limpar data", "Clear date")) {
                         draft.setReceipt(date: "", payment: payment, token: month.token) { _ in }
                     }
-                    .buttonStyle(ConverterPill(compact: true))
+                    .buttonStyle(PaymentsManagerPill(compact: true))
                 }
             } else {
                 receiptButton(draft.text("Informar data", "Set date"), payment: payment, month: month, entries: entries)
@@ -329,7 +329,7 @@ struct MonthlyView: View {
         Button(title) {
             openReceipt(payment.id, stored: month.receivedDate(payment), entries: entries)
         }
-        .buttonStyle(ConverterPill(compact: true))
+        .buttonStyle(PaymentsManagerPill(compact: true))
         .popover(isPresented: receiptPopover(payment, month: month, entries: entries)) {
             receiptCalendar(payment, month: month, entries: entries)
         }
@@ -348,7 +348,7 @@ struct MonthlyView: View {
         .frame(width: 280)
         .padding(12)
         .environment(\.locale, language)
-        .background(ConverterChrome.card)
+        .background(PaymentsManagerChrome.card)
     }
 
     private func openReceipt(_ paymentID: UInt64, stored: String?, entries: [MonthEntry]) {
@@ -404,11 +404,11 @@ struct MonthlyView: View {
         VStack(alignment: .leading, spacing: 1) {
             Text(title)
                 .font(.system(size: 12))
-                .foregroundColor(emphasized ? ConverterChrome.accent : ConverterChrome.muted)
+                .foregroundColor(emphasized ? PaymentsManagerChrome.accent : PaymentsManagerChrome.muted)
             Text(value)
                 .font(.system(size: 13, weight: .semibold))
                 .monospacedDigit()
-                .foregroundColor(emphasized ? ConverterChrome.accent : ConverterChrome.ink)
+                .foregroundColor(emphasized ? PaymentsManagerChrome.accent : PaymentsManagerChrome.ink)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -418,7 +418,7 @@ struct MonthlyView: View {
 private func fieldCaption(_ title: String) -> some View {
     Text(title)
         .font(.system(size: 12))
-        .foregroundColor(ConverterChrome.muted)
+        .foregroundColor(PaymentsManagerChrome.muted)
 }
 
 private final class EntryFields: ObservableObject {
@@ -431,7 +431,7 @@ private final class EntryFields: ObservableObject {
 @MainActor
 private struct EntryEditor: View {
     @Environment(\.dismiss) private var dismiss
-    @ObservedObject var draft: ConverterModel
+    @ObservedObject var draft: PaymentsManagerModel
     let form: EntryForm
     @StateObject private var fields = EntryFields()
     @FocusState private var focusedAmount: AmountField?
@@ -514,22 +514,22 @@ private struct EntryEditor: View {
             fieldCaption(draft.text("Valor sacado em USD", "Withdrawn amount in USD"))
             TextField(draft.text("0,00", "0.00"), text: $fields.amount)
                 .focused($focusedAmount, equals: .usd)
-                .converterFieldChrome(unit: "USD", concealed: conceal(fields.amount, equals: .usd))
+                .paymentsmanagerFieldChrome(unit: "USD", concealed: conceal(fields.amount, equals: .usd))
                 .accessibilityLabel(draft.text("Valor sacado em USD", "Withdrawn amount in USD"))
             fieldCaption(draft.text("BRL recebido (opcional)", "BRL proceeds (optional)"))
             TextField(draft.text("0,00", "0.00"), text: $fields.proceeds)
                 .focused($focusedAmount, equals: .brl)
-                .converterFieldChrome(unit: "R$", concealed: conceal(fields.proceeds, equals: .brl))
+                .paymentsmanagerFieldChrome(unit: "R$", concealed: conceal(fields.proceeds, equals: .brl))
                 .accessibilityLabel(draft.text("BRL recebido (opcional)", "BRL proceeds (optional)"))
             if case .value = proceeds {
                 Toggle(draft.text("O BRL informado não cobre o saque inteiro", "The recorded BRL does not cover the whole withdrawal"), isOn: $fields.missing)
             }
             if let error = draft.error {
-                Text(converterError(draft, error)).font(.footnote).foregroundStyle(.orange)
+                Text(paymentsmanagerError(draft, error)).font(.footnote).foregroundStyle(.orange)
             }
             HStack {
                 Button(draft.text("Cancelar", "Cancel"), role: .cancel) { dismiss() }
-                    .buttonStyle(ConverterPill())
+                    .buttonStyle(PaymentsManagerPill())
                 Spacer()
                 Button(form.creating ? draft.text("Registrar saque", "Record withdrawal") : draft.text("Salvar correção", "Save correction")) {
                     guard let entry else { return }
@@ -540,15 +540,15 @@ private struct EntryEditor: View {
                         draft.editEntry(entry, token: form.token, done: finish)
                     }
                 }
-                .buttonStyle(ConverterPill(filled: true))
+                .buttonStyle(PaymentsManagerPill(filled: true))
                 .keyboardShortcut(.defaultAction)
                 .disabled(entry == nil || draft.busy)
             }
         }
         .padding(22)
         .frame(width: 460)
-        .background(ConverterChrome.page)
-        .foregroundColor(ConverterChrome.ink)
+        .background(PaymentsManagerChrome.page)
+        .foregroundColor(PaymentsManagerChrome.ink)
         .onAppear {
             draft.editingWithdrawal = true
             guard let current = form.current else { return }
@@ -580,7 +580,7 @@ private struct EntryEditor: View {
 @MainActor
 private struct SplitEditor: View {
     @Environment(\.dismiss) private var dismiss
-    @ObservedObject var draft: ConverterModel
+    @ObservedObject var draft: PaymentsManagerModel
     let form: SplitForm
     @StateObject private var fields = EntryFields()
     @FocusState private var focusedAmount: AmountField?
@@ -631,19 +631,19 @@ private struct SplitEditor: View {
             fieldCaption(draft.text("Valor sacado em USD", "Withdrawn amount in USD"))
             TextField(draft.text("0,00", "0.00"), text: $fields.amount)
                 .focused($focusedAmount, equals: .usd)
-                .converterFieldChrome(unit: "USD", concealed: conceal(fields.amount, equals: .usd))
+                .paymentsmanagerFieldChrome(unit: "USD", concealed: conceal(fields.amount, equals: .usd))
                 .accessibilityLabel(draft.text("Valor sacado em USD", "Withdrawn amount in USD"))
             fieldCaption(draft.text("BRL recebido (opcional)", "BRL proceeds (optional)"))
             TextField(draft.text("0,00", "0.00"), text: $fields.proceeds)
                 .focused($focusedAmount, equals: .brl)
-                .converterFieldChrome(unit: "R$", concealed: conceal(fields.proceeds, equals: .brl))
+                .paymentsmanagerFieldChrome(unit: "R$", concealed: conceal(fields.proceeds, equals: .brl))
                 .accessibilityLabel(draft.text("BRL recebido (opcional)", "BRL proceeds (optional)"))
             if let error = draft.error {
-                Text(converterError(draft, error)).font(.footnote).foregroundStyle(.orange)
+                Text(paymentsmanagerError(draft, error)).font(.footnote).foregroundStyle(.orange)
             }
             HStack {
                 Button(draft.text("Cancelar", "Cancel"), role: .cancel) { dismiss() }
-                    .buttonStyle(ConverterPill())
+                    .buttonStyle(PaymentsManagerPill())
                 Spacer()
                 Button(draft.text("Separar saque", "Split withdrawal")) {
                     guard valid, let usd, let brl else { return }
@@ -653,15 +653,15 @@ private struct SplitEditor: View {
                     )
                     draft.splitPrior(form.prior, entry: entry, token: form.token) { if $0 { dismiss() } }
                 }
-                .buttonStyle(ConverterPill(filled: true))
+                .buttonStyle(PaymentsManagerPill(filled: true))
                 .keyboardShortcut(.defaultAction)
                 .disabled(!valid || draft.busy)
             }
         }
         .padding(22)
         .frame(width: 460)
-        .background(ConverterChrome.page)
-        .foregroundColor(ConverterChrome.ink)
+        .background(PaymentsManagerChrome.page)
+        .foregroundColor(PaymentsManagerChrome.ink)
         .onAppear { draft.editingWithdrawal = true }
         .onChange(of: draft.amountsVisible) { visible in
             if !visible { focusedAmount = nil }

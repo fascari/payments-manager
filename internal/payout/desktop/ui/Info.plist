@@ -3,16 +3,16 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleExecutable</key>
-    <string>Converter</string>
+    <string>PaymentsManager</string>
     <key>CFBundleIconFile</key>
-    <string>Converter</string>
+    <string>PaymentsManager</string>
     <key>CFBundleIdentifier</key>
-    <string>dev.felipeascari.usdbrl.converter</string>
+    <string>dev.felipeascari.usdbrl.paymentsmanager</string>
     <key>CFBundleName</key>
-    <string>Payments Manager</string>
-    <!-- Must match USD-BRL Payments.app. The Dock name is the localized value in InfoPlist.strings. -->
+    <string>PaymentsManager</string>
+    <!-- The Dock name is localized in InfoPlist.strings. -->
     <key>CFBundleDisplayName</key>
-    <string>USD-BRL Payments</string>
+    <string>PaymentsManager</string>
     <key>LSHasLocalizedDisplayName</key>
     <true/>
     <key>CFBundleDevelopmentRegion</key>
@@ -34,7 +34,7 @@
     <array>
         <dict>
             <key>CFBundleURLSchemes</key>
-            <array><string>usdbrl-converter</string></array>
+            <array><string>usdbrl-paymentsmanager</string></array>
         </dict>
     </array>
 </dict>
