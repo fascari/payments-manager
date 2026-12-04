@@ -2,12 +2,12 @@
 set -euo pipefail
 umask 077
 # scripts/release.sh replaces these assignments when preparing the release installer.
-readonly VERSION='v2.6.2'
-readonly PLUGIN_BUILD='20261204.192928'
+readonly VERSION='v2.6.3'
+readonly PLUGIN_BUILD='20261204.210159'
 readonly PLUGIN_ASSET_PREFIX='paymentsmanager-darwin'
-readonly PLUGIN_SHA256_ARM64='a3094316fa05f1261aee37cc0459b2e24fa379495db3bbd2840f64c07efac690'
-readonly PLUGIN_SHA256_AMD64='b72648fbd734a75449003aace80f1f6adee76bfddd987948bb601ec46b933e82'
-readonly PAYMENTSMANAGER_SHA256='bfa3c1ff012024f556d06a7f973c19a1d3c099b5d13f606425f15acb0a4cf018'
+readonly PLUGIN_SHA256_ARM64='ac4f108fdd6a55b8d13c1c084931a793574f9c5c2eecdce5518acc21d7a5fe63'
+readonly PLUGIN_SHA256_AMD64='3e0bea1e6893d90e3eba66b86b2efedeef736689cdce4047127d88c024677a92'
+readonly PAYMENTSMANAGER_SHA256='b27ee7c34cf82e2a898bed6fbc26b0d49bd647e0f6429bb90b8886da5dcd9c18'
 readonly RELEASE_ARCH='arm64'
 
 readonly REPO='fascari/payments-manager'
