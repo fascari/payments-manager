@@ -44,10 +44,13 @@ struct ConverterView: View {
     private enum Field: Hashable {
         case name(UUID)
         case amount(UUID)
+        case simulation
+        case vet
 
-        var payment: UUID {
+        var payment: UUID? {
             switch self {
             case .name(let id), .amount(let id): return id
+            case .simulation, .vet: return nil
             }
         }
     }
@@ -109,10 +112,33 @@ struct ConverterView: View {
             .tint(ConverterChrome.accent)
         }
         .onChange(of: focusedField) { new in
-            if let old = previousFocus.field, old.payment != new?.payment, draft.keypad == nil {
-                draft.save(old.payment)
+            if let old = previousFocus.field?.payment, old != new?.payment, draft.keypad == nil {
+                draft.save(old)
             }
             previousFocus.field = new
+        }
+        .onChange(of: draft.amountsVisible) { visible in
+            if !visible {
+                if draft.busy, let id = focusedField?.payment {
+                    previousFocus.pendingPrivacySave = id
+                }
+                focusedField = nil
+                let target = draft.keypad
+                draft.keypad = nil
+                if case .payment(let id) = target {
+                    if draft.busy {
+                        previousFocus.pendingPrivacySave = id
+                    } else {
+                        draft.save(id)
+                    }
+                }
+            }
+        }
+        .onChange(of: draft.busy) { busy in
+            if !busy, let id = previousFocus.pendingPrivacySave {
+                previousFocus.pendingPrivacySave = nil
+                draft.save(id)
+            }
         }
         .onChange(of: draft.providerName) { _ in
             sectionSelection.selected = showsMonthlySection ? .month : .settings
@@ -123,7 +149,11 @@ struct ConverterView: View {
             NSApp.activate(ignoringOtherApps: true)
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in draft.syncMonth() }
+        .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in
+            draft.reloadAmounts()
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            draft.reloadAmounts()
             draft.syncMonth()
         }
         .onChange(of: sectionSelection.selected) { _ in
@@ -160,6 +190,7 @@ struct ConverterView: View {
 
     private final class PreviousFocus: ObservableObject {
         var field: Field?
+        var pendingPrivacySave: UUID?
     }
 
     private final class SectionSelection: ObservableObject {
@@ -181,10 +212,26 @@ struct ConverterView: View {
                     .foregroundColor(ConverterChrome.muted)
             }
             Spacer(minLength: 8)
+            Button {
+                draft.toggleAmounts()
+            } label: {
+                Image(systemName: draft.amountsVisible ? "eye.slash" : "eye")
+                    .font(.system(size: 13, weight: .semibold))
+                    .frame(width: 18, height: 18)
+            }
+            .buttonStyle(ConverterPill())
+            .help(amountVisibilityLabel)
+            .accessibilityLabel(amountVisibilityLabel)
             Button(draft.text("Atualizar cotação", "Update rate")) { draft.refresh() }
                 .buttonStyle(ConverterPill(filled: true))
                 .disabled(!draft.ready || draft.busy)
         }
+    }
+
+    private var amountVisibilityLabel: String {
+        draft.amountsVisible
+            ? draft.text("Ocultar valores", "Hide amounts")
+            : draft.text("Mostrar valores", "Show amounts")
     }
 
     private var summary: some View {
@@ -340,7 +387,11 @@ struct ConverterView: View {
     }
 
     private func dollars(_ cents: Int64) -> String {
-        (Decimal(cents) / 100).formatted(.number.precision(.fractionLength(2)).locale(language)) + " USD"
+        draft.conceal((Decimal(cents) / 100).formatted(.number.precision(.fractionLength(2)).locale(language)) + " USD")
+    }
+
+    private func concealField(_ text: String, equals field: Field) -> Bool {
+        !draft.amountsVisible && focusedField != field && !text.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
     private func monthFigure(_ title: String, _ value: String) -> some View {
@@ -356,7 +407,7 @@ struct ConverterView: View {
     private func rateLabel(_ label: String, value: Decimal?, unit: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(label).font(.system(size: 12)).foregroundColor(ConverterChrome.muted)
-            Text(value.map { $0.formatted(.currency(code: "BRL").precision(.fractionLength(4)).locale(language)) + " / \(unit)" } ?? "—")
+            Text(rateText(value, unit: unit))
                 .font(.system(size: 15, weight: .semibold))
                 .monospacedDigit()
                 .foregroundColor(ConverterChrome.ink)
@@ -386,7 +437,9 @@ struct ConverterView: View {
                 HStack {
                     columnTitle(draft.text("Nome (opcional)", "Name (optional)")).frame(maxWidth: .infinity, alignment: .leading)
                     columnTitle(draft.text("Valor", "Amount")).frame(width: 196, alignment: .leading)
-                    columnTitle(draft.text("Estimativa em BRL", "Estimate in BRL")).frame(width: 146, alignment: .trailing)
+                    if !showsMonthlySection {
+                        columnTitle(draft.text("Estimativa em BRL", "Estimate in BRL")).frame(width: 146, alignment: .trailing)
+                    }
                     Color.clear.frame(width: 27, height: 1)
                 }
                 ForEach($draft.payments) { $payment in
@@ -400,7 +453,10 @@ struct ConverterView: View {
                             TextField(draft.text("0,00", "0.00"), text: $payment.amount)
                                 .focused($focusedField, equals: .amount(payment.id))
                                 .onSubmit { draft.save(payment.id) }
-                                .converterFieldChrome(unit: draft.paymentCurrency)
+                                .converterFieldChrome(
+                                    unit: draft.paymentCurrency,
+                                    concealed: concealField(payment.amount, equals: .amount(payment.id))
+                                )
                                 .accessibilityLabel(draft.text("Valor em", "Amount in") + " " + draft.paymentCurrency)
                             keypadButton(
                                 .payment(payment.id),
@@ -408,11 +464,13 @@ struct ConverterView: View {
                             )
                         }
                         .frame(width: 196)
-                        Text(output(payment.amount))
-                            .foregroundColor(draft.amount(payment.amount) != nil ? ConverterChrome.accent : ConverterChrome.muted)
-                            .font(.system(size: 14, weight: .semibold))
-                            .monospacedDigit()
-                            .frame(width: 146, alignment: .trailing)
+                        if !showsMonthlySection {
+                            Text(output(payment.amount))
+                                .foregroundColor(draft.amount(payment.amount) != nil ? ConverterChrome.accent : ConverterChrome.muted)
+                                .font(.system(size: 14, weight: .semibold))
+                                .monospacedDigit()
+                                .frame(width: 146, alignment: .trailing)
+                        }
                         if draft.canSave(payment) {
                             Button {
                                 draft.save(payment.id)
@@ -457,6 +515,7 @@ struct ConverterView: View {
                 .foregroundColor(ConverterChrome.ink)
             HStack(spacing: 8) {
                 TextField(draft.text("0,00", "0.00"), text: $draft.simulation)
+                    .focused($focusedField, equals: .simulation)
                     .accessibilityLabel(draft.text("Valor da simulação em ", "Simulation amount in ") + draft.paymentCurrency)
                     .onChange(of: draft.simulation) { [previous = draft.simulation] text in
                         let amount = text.trimmingCharacters(in: .whitespaces)
@@ -464,7 +523,10 @@ struct ConverterView: View {
                             draft.simulation = previous
                         }
                     }
-                    .converterFieldChrome(unit: draft.paymentCurrency)
+                    .converterFieldChrome(
+                        unit: draft.paymentCurrency,
+                        concealed: concealField(draft.simulation, equals: .simulation)
+                    )
                 keypadButton(.simulation, label: draft.text("Teclado da simulação", "Simulation keypad"))
             }
             if !draft.simulation.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -476,8 +538,9 @@ struct ConverterView: View {
                 .padding(.top, 6)
             HStack(spacing: 8) {
                 TextField(draft.text("Ex.: 5,5225", "e.g. 5.5225"), text: $draft.manualVET)
+                    .focused($focusedField, equals: .vet)
                     .accessibilityLabel(draft.text("VET manual", "Manual VET"))
-                    .converterFieldChrome(unit: vetUnit)
+                    .converterFieldChrome(unit: vetUnit, concealed: concealField(draft.manualVET, equals: .vet))
                 Button(draft.text("Limpar", "Clear")) { draft.manualVET = "" }
                     .buttonStyle(ConverterPill())
                     .disabled(draft.manualVET.isEmpty)
@@ -612,8 +675,14 @@ struct ConverterView: View {
         return money(result)
     }
 
+    private func rateText(_ value: Decimal?, unit: String) -> String {
+        guard let value else { return "—" }
+        let formatted = value.formatted(.currency(code: "BRL").precision(.fractionLength(4)).locale(language)) + " / \(unit)"
+        return draft.conceal(formatted)
+    }
+
     private func money(_ value: Decimal) -> String {
-        value.formatted(.currency(code: "BRL").locale(language))
+        draft.conceal(value.formatted(.currency(code: "BRL").locale(language)))
     }
 
     private func errorMessage(_ error: String) -> String {
@@ -640,6 +709,9 @@ func converterError(_ draft: ConverterModel, _ error: String) -> String {
     case "version": return draft.text("O conversor e o plugin estão em versões diferentes.", "The converter and the plugin are different versions.")
     case "pending": return draft.text("Conclua as edições antes de trocar de provedor.", "Finish editing before switching providers.")
     case "invalid": return draft.text("Confira o nome e o valor do pagamento.", "Check the payment name and amount.")
+    case "privacy-write": return draft.text("Não foi possível salvar a privacidade. Os valores podem continuar visíveis.", "Could not save privacy settings. Amounts may still be visible.")
+    case "privacy-refresh": return draft.text("Não foi possível atualizar a barra. Confira a visibilidade no menu do SwiftBar.", "Could not refresh the menu bar. Check visibility in the SwiftBar menu.")
+    case "privacy-unconfirmed": return draft.text("Confira se o total também foi ocultado na barra do SwiftBar.", "Check that the total is also hidden in the SwiftBar menu bar.")
     default: return draft.text("Não foi possível acessar o estado do plugin.", "Could not access plugin state.")
     }
 }
@@ -653,8 +725,8 @@ extension View {
             .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(ConverterChrome.line) }
     }
 
-    func converterFieldChrome(unit: String = "") -> some View {
-        modifier(ConverterFieldChrome(unit: unit))
+    func converterFieldChrome(unit: String = "", concealed: Bool = false) -> some View {
+        modifier(ConverterFieldChrome(unit: unit, concealed: concealed))
     }
 }
 
@@ -706,12 +778,22 @@ private struct ConverterPillLabel: View {
 
 private struct ConverterFieldChrome: ViewModifier {
     var unit: String
+    var concealed: Bool
 
+    @ViewBuilder
     func body(content: Content) -> some View {
+        if concealed {
+            field(content).accessibilityValue("****")
+        } else {
+            field(content)
+        }
+    }
+
+    private func field(_ content: Content) -> some View {
         content
             .textFieldStyle(.plain)
             .font(.system(size: 14))
-            .foregroundColor(ConverterChrome.ink)
+            .foregroundColor(concealed ? .clear : ConverterChrome.ink)
             .padding(.leading, 10)
             .padding(.vertical, 7)
             .padding(.trailing, unit.isEmpty ? 10 : 92)
@@ -720,6 +802,15 @@ private struct ConverterFieldChrome: ViewModifier {
                     .fill(Color.white.opacity(0.03))
                     .overlay(RoundedRectangle(cornerRadius: 8).stroke(ConverterChrome.line))
             )
+            .overlay(alignment: .leading) {
+                if concealed {
+                    Text("****")
+                        .font(.system(size: 14))
+                        .foregroundColor(ConverterChrome.ink)
+                        .padding(.leading, 10)
+                        .allowsHitTesting(false)
+                }
+            }
             .overlay(alignment: .trailing) {
                 if !unit.isEmpty {
                     Text(unit)

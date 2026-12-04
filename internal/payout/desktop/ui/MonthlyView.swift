@@ -101,11 +101,11 @@ struct MonthlyView: View {
     private var language: Locale { Locale(identifier: draft.portuguese ? "pt_BR" : "en_US") }
 
     private func money(_ cents: Int64) -> String {
-        (Decimal(cents) / 100).formatted(.currency(code: "BRL").locale(language))
+        draft.conceal((Decimal(cents) / 100).formatted(.currency(code: "BRL").locale(language)))
     }
 
     private func dollars(_ cents: Int64) -> String {
-        (Decimal(cents) / 100).formatted(.number.precision(.fractionLength(2)).locale(language)) + " USD"
+        draft.conceal((Decimal(cents) / 100).formatted(.number.precision(.fractionLength(2)).locale(language)) + " USD")
     }
 
     private func monthActions(_ month: MonthlySummary) -> some View {
@@ -166,8 +166,9 @@ struct MonthlyView: View {
             HStack(alignment: .top, spacing: 12) {
                 metric(draft.text("Padrão mensal", "Recurring amount"), dollars(payment.cents))
                 metric(draft.text("Já sacado", "Withdrawn"), dollars(recorded))
-                metric(draft.text("Restante estimado", "Estimated remaining"), dollars(remaining))
+                metric(draft.text("Restante estimado", "Estimated remaining"), dollars(remaining), emphasized: true)
                 metric(draft.text("BRL recebido", "BRL proceeds"), proceedsLabel(entries))
+                metric(draft.text("Estimativa em BRL", "Estimate in BRL"), estimate(payment), emphasized: true)
             }
             if over {
                 Text(draft.text(
@@ -197,6 +198,11 @@ struct MonthlyView: View {
         .converterCard(padding: 10)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(name)
+    }
+
+    private func estimate(_ payment: SavedPayment) -> String {
+        guard let result = paymentEstimate(cents: payment.cents, rate: draft.rate) else { return "—" }
+        return draft.conceal(result.formatted(.currency(code: "BRL").locale(language)))
     }
 
     private func proceedsLabel(_ entries: [MonthEntry]) -> String {
@@ -394,10 +400,15 @@ struct MonthlyView: View {
         }
     }
 
-    private func metric(_ title: String, _ value: String) -> some View {
+    private func metric(_ title: String, _ value: String, emphasized: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(title).font(.system(size: 12)).foregroundColor(ConverterChrome.muted)
-            Text(value).font(.system(size: 13, weight: .semibold)).monospacedDigit().foregroundColor(ConverterChrome.ink)
+            Text(title)
+                .font(.system(size: 12))
+                .foregroundColor(emphasized ? ConverterChrome.accent : ConverterChrome.muted)
+            Text(value)
+                .font(.system(size: 13, weight: .semibold))
+                .monospacedDigit()
+                .foregroundColor(emphasized ? ConverterChrome.accent : ConverterChrome.ink)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -423,6 +434,7 @@ private struct EntryEditor: View {
     @ObservedObject var draft: ConverterModel
     let form: EntryForm
     @StateObject private var fields = EntryFields()
+    @FocusState private var focusedAmount: AmountField?
 
     private var usd: Int64? { draft.cents(fields.amount) }
     private var proceeds: OptionalCents { draft.optionalCents(fields.proceeds) }
@@ -501,11 +513,13 @@ private struct EntryEditor: View {
             }
             fieldCaption(draft.text("Valor sacado em USD", "Withdrawn amount in USD"))
             TextField(draft.text("0,00", "0.00"), text: $fields.amount)
-                .converterFieldChrome(unit: "USD")
+                .focused($focusedAmount, equals: .usd)
+                .converterFieldChrome(unit: "USD", concealed: conceal(fields.amount, equals: .usd))
                 .accessibilityLabel(draft.text("Valor sacado em USD", "Withdrawn amount in USD"))
             fieldCaption(draft.text("BRL recebido (opcional)", "BRL proceeds (optional)"))
             TextField(draft.text("0,00", "0.00"), text: $fields.proceeds)
-                .converterFieldChrome(unit: "R$")
+                .focused($focusedAmount, equals: .brl)
+                .converterFieldChrome(unit: "R$", concealed: conceal(fields.proceeds, equals: .brl))
                 .accessibilityLabel(draft.text("BRL recebido (opcional)", "BRL proceeds (optional)"))
             if case .value = proceeds {
                 Toggle(draft.text("O BRL informado não cobre o saque inteiro", "The recorded BRL does not cover the whole withdrawal"), isOn: $fields.missing)
@@ -543,12 +557,19 @@ private struct EntryEditor: View {
             fields.missing = current.missing_brl
             if let date = day(from: current.date) { fields.date = date }
         }
+        .onChange(of: draft.amountsVisible) { visible in
+            if !visible { focusedAmount = nil }
+        }
         .onDisappear { draft.editingWithdrawal = false }
     }
 
     private func dollars(_ cents: Int64) -> String {
         let locale = Locale(identifier: draft.portuguese ? "pt_BR" : "en_US")
-        return (Decimal(cents) / 100).formatted(.number.precision(.fractionLength(2)).locale(locale)) + " USD"
+        return draft.conceal((Decimal(cents) / 100).formatted(.number.precision(.fractionLength(2)).locale(locale)) + " USD")
+    }
+
+    private func conceal(_ text: String, equals field: AmountField) -> Bool {
+        !draft.amountsVisible && focusedAmount != field && !text.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
     private func input(_ cents: Int64) -> String {
@@ -562,6 +583,7 @@ private struct SplitEditor: View {
     @ObservedObject var draft: ConverterModel
     let form: SplitForm
     @StateObject private var fields = EntryFields()
+    @FocusState private var focusedAmount: AmountField?
 
     private var usd: Int64? { draft.cents(fields.amount) }
     private var proceeds: OptionalCents { draft.optionalCents(fields.proceeds) }
@@ -608,11 +630,13 @@ private struct SplitEditor: View {
             }
             fieldCaption(draft.text("Valor sacado em USD", "Withdrawn amount in USD"))
             TextField(draft.text("0,00", "0.00"), text: $fields.amount)
-                .converterFieldChrome(unit: "USD")
+                .focused($focusedAmount, equals: .usd)
+                .converterFieldChrome(unit: "USD", concealed: conceal(fields.amount, equals: .usd))
                 .accessibilityLabel(draft.text("Valor sacado em USD", "Withdrawn amount in USD"))
             fieldCaption(draft.text("BRL recebido (opcional)", "BRL proceeds (optional)"))
             TextField(draft.text("0,00", "0.00"), text: $fields.proceeds)
-                .converterFieldChrome(unit: "R$")
+                .focused($focusedAmount, equals: .brl)
+                .converterFieldChrome(unit: "R$", concealed: conceal(fields.proceeds, equals: .brl))
                 .accessibilityLabel(draft.text("BRL recebido (opcional)", "BRL proceeds (optional)"))
             if let error = draft.error {
                 Text(converterError(draft, error)).font(.footnote).foregroundStyle(.orange)
@@ -639,11 +663,23 @@ private struct SplitEditor: View {
         .background(ConverterChrome.page)
         .foregroundColor(ConverterChrome.ink)
         .onAppear { draft.editingWithdrawal = true }
+        .onChange(of: draft.amountsVisible) { visible in
+            if !visible { focusedAmount = nil }
+        }
         .onDisappear { draft.editingWithdrawal = false }
     }
 
     private func dollars(_ cents: Int64) -> String {
         let locale = Locale(identifier: draft.portuguese ? "pt_BR" : "en_US")
-        return (Decimal(cents) / 100).formatted(.number.precision(.fractionLength(2)).locale(locale)) + " USD"
+        return draft.conceal((Decimal(cents) / 100).formatted(.number.precision(.fractionLength(2)).locale(locale)) + " USD")
     }
+
+    private func conceal(_ text: String, equals field: AmountField) -> Bool {
+        !draft.amountsVisible && focusedAmount != field && !text.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+}
+
+private enum AmountField: Hashable {
+    case usd
+    case brl
 }

@@ -55,10 +55,25 @@ private final class ConverterWindowSizingView: NSView {
         center.removeObserver(self)
         guard let window else { return }
         window.appearance = NSAppearance(named: .darkAqua)
+        applyCompactInitialSize(to: window)
         center.addObserver(self, selector: #selector(fitWindow(_:)), name: NSWindow.didChangeScreenNotification, object: window)
         center.addObserver(self, selector: #selector(windowResized), name: NSWindow.didResizeNotification, object: window)
         center.addObserver(self, selector: #selector(fitWindow(_:)), name: NSWindow.didEndLiveResizeNotification, object: window)
         center.addObserver(self, selector: #selector(fitWindow(_:)), name: .converterRefit, object: nil)
+    }
+
+    private func applyCompactInitialSize(to window: NSWindow) {
+        let key = "dev.felipeascari.usdbrl.converter.compact-window-size-v1"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        guard window.frame.height > 640, let screen = window.screen else { return }
+
+        let visible = screen.visibleFrame
+        var frame = window.frame
+        let top = frame.maxY
+        frame.size.height = min(640, visible.height)
+        frame.origin.y = min(max(visible.minY, top - frame.height), visible.maxY - frame.height)
+        window.setFrame(frame, display: true)
     }
 
     @objc private func windowResized() {

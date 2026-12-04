@@ -9,6 +9,11 @@ func manualRate(_ input: String) -> Decimal? {
     return rate
 }
 
+func paymentEstimate(cents: Int64, rate: Decimal?) -> Decimal? {
+    guard let rate else { return nil }
+    return simulationTotal([Decimal(cents) / 100], rate: rate)
+}
+
 func simulationTotal(_ amounts: [Decimal], rate: Decimal) -> Decimal? {
     guard !amounts.isEmpty, rate > 0 else { return nil }
     var total = Decimal.zero

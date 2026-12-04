@@ -13,5 +13,7 @@ struct ConverterSimulationTests {
         precondition(simulationTotal([Decimal(string: "1000")!], rate: rate) == Decimal(string: "5522.50"))
         precondition(simulationTotal([Decimal(string: "0.01")!, Decimal(string: "0.01")!], rate: rate) == Decimal(string: "0.12"))
         precondition(simulationTotal([], rate: rate) == nil)
+        precondition(paymentEstimate(cents: 100_000, rate: rate) == Decimal(string: "5522.50"))
+        precondition(paymentEstimate(cents: 100_000, rate: nil) == nil)
     }
 }

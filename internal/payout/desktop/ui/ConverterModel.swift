@@ -1,5 +1,6 @@
+import AppKit
 import Combine
-
+import Darwin
 import Foundation
 
 struct SavedPayment: Codable, Equatable {
@@ -122,9 +123,15 @@ final class ConverterModel: ObservableObject {
     @Published private(set) var error: String?
     @Published private(set) var windowTitle = "Payments Manager"
     @Published var editingWithdrawal = false
+    @Published private(set) var amountsVisible = false
     @Published private(set) var removed: Payment?
     @Published private var snapshot: Snapshot?
     private var connection: Connection?
+    private var visibilityWatch: VisibilityWatch?
+
+    init() {
+        amountsVisible = showsAmounts(Bundle.main.bundleURL.deletingLastPathComponent().path)
+    }
 
     var currency: String { snapshot?.currency ?? "" }
     var providerName: String { snapshot?.name ?? "" }
@@ -144,12 +151,42 @@ final class ConverterModel: ObservableObject {
 
     func text(_ pt: String, _ en: String) -> String { portuguese ? pt : en }
 
+    func conceal(_ text: String) -> String {
+        amountsVisible ? text : "****"
+    }
+
+    func toggleAmounts() {
+        let directory = Bundle.main.bundleURL.deletingLastPathComponent().path
+        let next = amountsVisible ? amountHidden : amountShown
+        guard writeAmounts(directory, next) else {
+            error = "privacy-write"
+            return
+        }
+        amountsVisible = next == amountShown
+        guard let wrapper = connection?.wrapper else {
+            error = "privacy-refresh"
+            return
+        }
+        error = nil
+        if !refreshMenu(wrapper) {
+            error = "privacy-refresh"
+        } else if next == amountHidden {
+            error = "privacy-unconfirmed"
+        }
+    }
+
+    func reloadAmounts() {
+        let shown = showsAmounts(Bundle.main.bundleURL.deletingLastPathComponent().path)
+        if amountsVisible != shown { amountsVisible = shown }
+    }
+
     func select(_ url: URL) {
         guard url.scheme == "usdbrl-converter", url.host == "open" else { return }
         load()
     }
 
     func load() {
+        observeAmounts()
         let config = Bundle.main.bundleURL.deletingLastPathComponent()
         guard let data = try? Data(contentsOf: config.appendingPathComponent("converter-session.json")),
               let session = try? JSONDecoder().decode(Session.self, from: data) else {
@@ -329,6 +366,17 @@ final class ConverterModel: ObservableObject {
         return row.name != (saved.name ?? "") || amount(row.amount) != Decimal(saved.cents) / 100
     }
 
+    private func observeAmounts() {
+        reloadAmounts()
+        guard visibilityWatch == nil else { return }
+        let directory = Bundle.main.bundleURL.deletingLastPathComponent().path
+        visibilityWatch = VisibilityWatch(directory: directory) { [weak self] in
+            Task { @MainActor in
+                self?.reloadAmounts()
+            }
+        }
+    }
+
     private func connect(_ target: Connection) {
         connection = target
         perform(Request(provider: target.provider, action: .read)) { [self] result in
@@ -384,6 +432,24 @@ private func recordsMonth(_ action: Action) -> Bool {
     }
 }
 
+private final class VisibilityWatch {
+    private let source: DispatchSourceFileSystemObject
+
+    init?(directory: String, onChange: @escaping () -> Void) {
+        let fd = open(directory, O_EVTONLY)
+        guard fd >= 0 else { return nil }
+        let source = DispatchSource.makeFileSystemObjectSource(
+            fileDescriptor: fd,
+            eventMask: [.write, .rename, .delete],
+            queue: .main
+        )
+        source.setEventHandler(handler: onChange)
+        source.setCancelHandler { close(fd) }
+        source.resume()
+        self.source = source
+    }
+}
+
 private func decimal(_ text: String) -> Decimal? {
     guard !text.isEmpty else { return nil }
     return Decimal(string: text, locale: Locale(identifier: "en_US_POSIX"))
@@ -422,7 +488,8 @@ private func invoke(_ connection: Connection, _ request: Request) throws -> Snap
     return try decoder.decode(Snapshot.self, from: reply)
 }
 
-private func refreshMenu(_ wrapper: String) {
+@discardableResult
+private func refreshMenu(_ wrapper: String) -> Bool {
     let original = URL(fileURLWithPath: wrapper)
     var name = original.lastPathComponent
     if !FileManager.default.fileExists(atPath: wrapper) {
@@ -431,15 +498,13 @@ private func refreshMenu(_ wrapper: String) {
         let wrappers = candidates.filter {
             $0.range(of: #"^usdbrl\.[0-9]+[smhd]\.sh$"#, options: .regularExpression) != nil
         }
-        if wrappers.count == 1, let current = wrappers.first { name = current }
+        guard wrappers.count == 1, let current = wrappers.first else { return false }
+        name = current
     }
     var url = URLComponents()
     url.scheme = "swiftbar"
     url.host = "refreshplugin"
     url.queryItems = [URLQueryItem(name: "name", value: name)]
-    guard let target = url.url else { return }
-    let open = Process()
-    open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-    open.arguments = [target.absoluteString]
-    try? open.run()
+    guard let target = url.url else { return false }
+    return NSWorkspace.shared.open(target)
 }

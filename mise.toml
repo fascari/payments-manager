@@ -43,7 +43,18 @@ run = [
 
 [tasks.test]
 description = "Run Go unit tests and the smoke test"
-run = ["go test ./...", {task = "smoke"}]
+run = ["go test ./...", {task = "test-desktop"}, {task = "smoke"}]
+
+[tasks.test-desktop]
+description = "Test desktop visibility and calculations"
+run = '''
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+swiftc -parse-as-library internal/payout/desktop/ui/Visibility.swift test/visibility-ui.swift -o "$tmp/visibility"
+"$tmp/visibility"
+swiftc -parse-as-library internal/payout/desktop/ui/Simulation.swift test/converter-simulation.swift -o "$tmp/simulation"
+"$tmp/simulation"
+'''
 
 [tasks.smoke]
 description = "Run the smoke test (needs network)"

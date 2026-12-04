@@ -106,11 +106,11 @@ struct HistoryView: View {
     }
 
     private func money(_ cents: Int64) -> String {
-        (Decimal(cents) / 100).formatted(.currency(code: "BRL").locale(language))
+        draft.conceal((Decimal(cents) / 100).formatted(.currency(code: "BRL").locale(language)))
     }
 
     private func dollars(_ cents: Int64) -> String {
-        (Decimal(cents) / 100).formatted(.number.precision(.fractionLength(2)).locale(language)) + " USD"
+        draft.conceal((Decimal(cents) / 100).formatted(.number.precision(.fractionLength(2)).locale(language)) + " USD")
     }
 
     private func monthTitle(_ month: String) -> String {
