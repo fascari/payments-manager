@@ -76,5 +76,5 @@ func TestLatest_ShouldVerifyInstallerForCompatibleRelease(t *testing.T) {
 	metadata = strings.Replace(metadata, "paymentsmanager-darwin-arm64", "usdbrl-darwin-arm64", 1)
 	legacyRelease, err := Latest(t.Context(), client)
 	require.NoError(t, err)
-	require.False(t, legacyRelease.Supports("arm64"))
+	require.True(t, legacyRelease.Supports("arm64"))
 }

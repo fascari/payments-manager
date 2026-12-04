@@ -78,7 +78,9 @@ func Latest(ctx context.Context, client *http.Client) (Release, error) {
 }
 
 func (r Release) Supports(arch string) bool {
-	return r.digest("paymentsmanager-darwin-"+arch) != "" && r.digest(installerName) != ""
+	hasPlugin := r.digest("paymentsmanager-darwin-"+arch) != "" ||
+		r.digest("usdbrl-darwin-"+arch) != ""
+	return hasPlugin && r.digest(installerName) != ""
 }
 
 func (r Release) digest(name string) string {

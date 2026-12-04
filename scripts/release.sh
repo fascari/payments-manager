@@ -56,6 +56,7 @@ amd_sum=$(checksum "$work/paymentsmanager-darwin-amd64")
 bash scripts/build-paymentsmanager.sh "$work/PaymentsManager.app" arm64
 /usr/bin/ditto -c -k --keepParent "$work/PaymentsManager.app" "$work/paymentsmanager.zip"
 paymentsmanager_sum=$(checksum "$work/paymentsmanager.zip")
+cp "$work/paymentsmanager-darwin-arm64" "$work/usdbrl-darwin-arm64"
 sed -E \
   -e "s|^readonly VERSION=.*|readonly VERSION='$version'|" \
   -e "s|^readonly PLUGIN_BUILD=.*|readonly PLUGIN_BUILD='$build_id'|" \
@@ -74,7 +75,7 @@ cat "$work/install.sh" > install.sh
 git commit -q -m "Release $version" -- install.sh
 git tag -a "$version" -m "$version"
 git push -q origin main "$version"
-gh release create "$version" install.sh "$work/paymentsmanager-darwin-arm64" "$work/paymentsmanager.zip" --title "$version" --notes "$(
+gh release create "$version" install.sh "$work/paymentsmanager-darwin-arm64" "$work/usdbrl-darwin-arm64" "$work/paymentsmanager.zip" --title "$version" --notes "$(
   cat <<EOF
 Install or update:
 
@@ -88,6 +89,7 @@ This release supports Apple Silicon only. Intel support will be revisited.
 Plugin SHA-256:
 
 - PaymentsManager plugin (arm64): \`$arm_sum\`
+- Legacy updater compatibility asset: \`usdbrl-darwin-arm64\` (same binary)
 - PaymentsManager app: \`$paymentsmanager_sum\`
 EOF
 )"
