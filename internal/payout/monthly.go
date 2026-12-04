@@ -12,8 +12,8 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/fascari/swiftbar-usdbrl/pkg/atomicfile"
-	"github.com/fascari/swiftbar-usdbrl/pkg/jsonfile"
+	"github.com/fascari/payments-manager/pkg/atomicfile"
+	"github.com/fascari/payments-manager/pkg/jsonfile"
 )
 
 const (

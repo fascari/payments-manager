@@ -6,10 +6,10 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/fascari/swiftbar-usdbrl/internal/locale"
-	"github.com/fascari/swiftbar-usdbrl/internal/payout"
-	"github.com/fascari/swiftbar-usdbrl/internal/payout/provider"
-	"github.com/fascari/swiftbar-usdbrl/pkg/atomicfile"
+	"github.com/fascari/payments-manager/internal/locale"
+	"github.com/fascari/payments-manager/internal/payout"
+	"github.com/fascari/payments-manager/internal/payout/provider"
+	"github.com/fascari/payments-manager/pkg/atomicfile"
 )
 
 const (

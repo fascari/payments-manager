@@ -78,7 +78,7 @@ gh release create "$version" install.sh "$work/usdbrl-darwin-arm64" "$work/conve
 Install or update:
 
 \`\`\`bash
-curl -fsSLO https://github.com/fascari/swiftbar-usdbrl/releases/download/$version/install.sh
+curl -fsSLO https://github.com/fascari/payments-manager/releases/download/$version/install.sh
 bash install.sh
 \`\`\`
 

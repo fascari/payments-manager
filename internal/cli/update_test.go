@@ -5,8 +5,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/fascari/swiftbar-usdbrl/internal/locale"
-	"github.com/fascari/swiftbar-usdbrl/internal/update"
+	"github.com/fascari/payments-manager/internal/locale"
+	"github.com/fascari/payments-manager/internal/update"
 )
 
 func TestConfirmUpdate_ShouldRejectUnknownVersion(t *testing.T) {

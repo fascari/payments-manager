@@ -16,11 +16,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/fascari/swiftbar-usdbrl/pkg/boundedio"
+	"github.com/fascari/payments-manager/pkg/boundedio"
 )
 
 const (
-	repository    = "fascari/swiftbar-usdbrl"
+	repository    = "fascari/payments-manager"
 	latestURL     = "https://api.github.com/repos/" + repository + "/releases/latest"
 	downloads     = "https://github.com/" + repository + "/releases/download/"
 	installerName = "install.sh"

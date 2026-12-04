@@ -9,7 +9,7 @@ readonly PLUGIN_SHA256_AMD64='50ea6d129a106ea2f37f39efcc1c17ee86bd8bb1e71798c7bd
 readonly CONVERTER_SHA256='470dc5d4dc7f47f8f2086e70a0995bd52c1cda71a1fc3e16a86b68d07e9fd845'
 readonly RELEASE_ARCH='arm64'
 
-readonly REPO='fascari/swiftbar-usdbrl'
+readonly REPO='fascari/payments-manager'
 readonly APP='/Applications/SwiftBar.app'
 readonly SWIFTBAR_TEAM_ID='X93LWC49WV'
 readonly PREFS='com.ameba.SwiftBar'

@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/fascari/swiftbar-usdbrl/internal/osascript"
-	"github.com/fascari/swiftbar-usdbrl/internal/payout/provider"
-	"github.com/fascari/swiftbar-usdbrl/internal/quote"
+	"github.com/fascari/payments-manager/internal/osascript"
+	"github.com/fascari/payments-manager/internal/payout/provider"
+	"github.com/fascari/payments-manager/internal/quote"
 )
 
 const (

@@ -9,13 +9,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fascari/swiftbar-usdbrl/internal/alert"
-	"github.com/fascari/swiftbar-usdbrl/internal/locale"
-	"github.com/fascari/swiftbar-usdbrl/internal/menu"
-	"github.com/fascari/swiftbar-usdbrl/internal/quote"
-	"github.com/fascari/swiftbar-usdbrl/pkg/atomicfile"
-	"github.com/fascari/swiftbar-usdbrl/pkg/filelock"
-	"github.com/fascari/swiftbar-usdbrl/pkg/utf8text"
+	"github.com/fascari/payments-manager/internal/alert"
+	"github.com/fascari/payments-manager/internal/locale"
+	"github.com/fascari/payments-manager/internal/menu"
+	"github.com/fascari/payments-manager/internal/quote"
+	"github.com/fascari/payments-manager/pkg/atomicfile"
+	"github.com/fascari/payments-manager/pkg/filelock"
+	"github.com/fascari/payments-manager/pkg/utf8text"
 )
 
 const yahooPause = 5 * time.Minute

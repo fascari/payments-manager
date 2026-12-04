@@ -6,10 +6,10 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/fascari/swiftbar-usdbrl/internal/cli/mocks"
-	"github.com/fascari/swiftbar-usdbrl/internal/locale"
-	"github.com/fascari/swiftbar-usdbrl/internal/menu"
-	"github.com/fascari/swiftbar-usdbrl/internal/quote"
+	"github.com/fascari/payments-manager/internal/cli/mocks"
+	"github.com/fascari/payments-manager/internal/locale"
+	"github.com/fascari/payments-manager/internal/menu"
+	"github.com/fascari/payments-manager/internal/quote"
 )
 
 func TestAddAlert_ShouldRetryInvalidDialogInput(t *testing.T) {

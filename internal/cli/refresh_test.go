@@ -10,11 +10,11 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/fascari/swiftbar-usdbrl/internal/alert"
-	"github.com/fascari/swiftbar-usdbrl/internal/cli/mocks"
-	"github.com/fascari/swiftbar-usdbrl/internal/menu"
-	"github.com/fascari/swiftbar-usdbrl/internal/payout/provider"
-	"github.com/fascari/swiftbar-usdbrl/internal/quote"
+	"github.com/fascari/payments-manager/internal/alert"
+	"github.com/fascari/payments-manager/internal/cli/mocks"
+	"github.com/fascari/payments-manager/internal/menu"
+	"github.com/fascari/payments-manager/internal/payout/provider"
+	"github.com/fascari/payments-manager/internal/quote"
 )
 
 const (

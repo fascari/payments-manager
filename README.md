@@ -19,10 +19,10 @@ SwiftBar plugin that shows the USD/BRL exchange rate in the macOS menu bar. The 
 
 ## Getting started
 
-Download the installer from the [latest release](https://github.com/fascari/swiftbar-usdbrl/releases/latest), read it, then run it. The Go installer is available starting with v2.0.0. If the latest release is older, it installs the legacy Bash plugin. To try the Go version before release, build from a clone.
+Download the installer from the [latest release](https://github.com/fascari/payments-manager/releases/latest), read it, then run it. The Go installer is available starting with v2.0.0. If the latest release is older, it installs the legacy Bash plugin. To try the Go version before release, build from a clone.
 
 ```bash
-curl -fsSLO https://github.com/fascari/swiftbar-usdbrl/releases/latest/download/install.sh
+curl -fsSLO https://github.com/fascari/payments-manager/releases/latest/download/install.sh
 bash install.sh --login-item
 ```
 

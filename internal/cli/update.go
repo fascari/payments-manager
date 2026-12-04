@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fascari/swiftbar-usdbrl/internal/locale"
-	"github.com/fascari/swiftbar-usdbrl/internal/update"
-	"github.com/fascari/swiftbar-usdbrl/pkg/filelock"
-	"github.com/fascari/swiftbar-usdbrl/pkg/macosdialog"
+	"github.com/fascari/payments-manager/internal/locale"
+	"github.com/fascari/payments-manager/internal/update"
+	"github.com/fascari/payments-manager/pkg/filelock"
+	"github.com/fascari/payments-manager/pkg/macosdialog"
 )
 
 const updateTitle = "USD/BRL"

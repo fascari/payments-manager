@@ -1,4 +1,4 @@
-module github.com/fascari/swiftbar-usdbrl
+module github.com/fascari/payments-manager
 
 go 1.26
 

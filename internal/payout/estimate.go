@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/fascari/swiftbar-usdbrl/pkg/decimal"
+	"github.com/fascari/payments-manager/pkg/decimal"
 )
 
 var (

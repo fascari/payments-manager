@@ -9,9 +9,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/fascari/swiftbar-usdbrl/internal/locale"
-	"github.com/fascari/swiftbar-usdbrl/internal/payout"
-	"github.com/fascari/swiftbar-usdbrl/internal/payout/provider"
+	"github.com/fascari/payments-manager/internal/locale"
+	"github.com/fascari/payments-manager/internal/payout"
+	"github.com/fascari/payments-manager/internal/payout/provider"
 )
 
 const (

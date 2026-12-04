@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/fascari/swiftbar-usdbrl/internal/cli"
+	"github.com/fascari/payments-manager/internal/cli"
 )
 
 const versionFlag = "--version"

@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"os"
 
-	"github.com/fascari/swiftbar-usdbrl/pkg/atomicfile"
+	"github.com/fascari/payments-manager/pkg/atomicfile"
 )
 
 // Read decodes the JSON document at path into dest.

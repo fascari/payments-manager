@@ -10,7 +10,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/fascari/swiftbar-usdbrl/internal/payout"
+	"github.com/fascari/payments-manager/internal/payout"
 )
 
 const (

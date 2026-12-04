@@ -13,6 +13,19 @@ import (
 
 type releaseTransport func(*http.Request) (*http.Response, error)
 
+func TestRepositoryURLs_ShouldUsePaymentsManager(t *testing.T) {
+	require.Equal(
+		t,
+		"https://api.github.com/repos/fascari/payments-manager/releases/latest",
+		latestURL,
+	)
+	require.Equal(
+		t,
+		"https://github.com/fascari/payments-manager/releases/download/",
+		downloads,
+	)
+}
+
 func (f releaseTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	return f(req)
 }

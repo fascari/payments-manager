@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fascari/swiftbar-usdbrl/internal/payout"
-	"github.com/fascari/swiftbar-usdbrl/pkg/boundedio"
+	"github.com/fascari/payments-manager/internal/payout"
+	"github.com/fascari/payments-manager/pkg/boundedio"
 )
 
 const (

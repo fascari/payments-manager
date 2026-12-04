@@ -5,7 +5,7 @@ package mocks
 import (
 	context "context"
 
-	quote "github.com/fascari/swiftbar-usdbrl/internal/quote"
+	quote "github.com/fascari/payments-manager/internal/quote"
 	mock "github.com/stretchr/testify/mock"
 )
 

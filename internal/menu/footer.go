@@ -1,9 +1,9 @@
 package menu
 
 import (
-	"github.com/fascari/swiftbar-usdbrl/internal/alert"
-	"github.com/fascari/swiftbar-usdbrl/internal/locale"
-	"github.com/fascari/swiftbar-usdbrl/pkg/swiftbartext"
+	"github.com/fascari/payments-manager/internal/alert"
+	"github.com/fascari/payments-manager/internal/locale"
+	"github.com/fascari/payments-manager/pkg/swiftbartext"
 )
 
 var languages = [...]struct {

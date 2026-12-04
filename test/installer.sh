@@ -91,8 +91,8 @@ run_installer() (
       shift
     done
     case $url in
-      "https://github.com/fascari/swiftbar-usdbrl/releases/download/$expected_version/usdbrl-darwin-$target" | \
-      "https://github.com/fascari/swiftbar-usdbrl/releases/download/$expected_version/converter.zip") ;;
+      "https://github.com/fascari/payments-manager/releases/download/$expected_version/usdbrl-darwin-$target" | \
+      "https://github.com/fascari/payments-manager/releases/download/$expected_version/converter.zip") ;;
       *) return 1 ;;
     esac
     cp "$assets/${url##*/}" "$output"
@@ -220,7 +220,7 @@ verify_arch() {
   [ "$(cat "$config/lang")" = en ]
   [ "$(cat "$config/alerts")" = 'above 5.80' ]
   [ "$(cut -f2 "$cache/last.tsv")" = 5.75 ]
-  grep -qxF '# <xbar.about>https://github.com/fascari/swiftbar-usdbrl</xbar.about>' "$wrapper"
+  grep -qxF '# <xbar.about>https://github.com/fascari/payments-manager</xbar.about>' "$wrapper"
   build=$(sed -n "s/^readonly PLUGIN_BUILD='\(.*\)'$/\1/p" "$installer")
   if [ -z "$build" ]; then
     build=$(shasum -a 256 "$assets/usdbrl-darwin-$target" | awk '{ print substr($1, 1, 12) }')

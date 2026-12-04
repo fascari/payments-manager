@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fascari/swiftbar-usdbrl/pkg/decimaltext"
+	"github.com/fascari/payments-manager/pkg/decimaltext"
 )
 
 const (

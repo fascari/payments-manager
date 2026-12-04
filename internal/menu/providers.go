@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/fascari/swiftbar-usdbrl/internal/payout/provider"
-	"github.com/fascari/swiftbar-usdbrl/pkg/swiftbartext"
+	"github.com/fascari/payments-manager/internal/payout/provider"
+	"github.com/fascari/payments-manager/pkg/swiftbartext"
 )
 
 type ProviderView struct {

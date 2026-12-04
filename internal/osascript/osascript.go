@@ -4,7 +4,7 @@ import (
 	"context"
 	"os"
 
-	"github.com/fascari/swiftbar-usdbrl/pkg/macosdialog"
+	"github.com/fascari/payments-manager/pkg/macosdialog"
 )
 
 type Script struct {

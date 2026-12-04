@@ -13,7 +13,7 @@ Download `install.sh` from the latest release, read it, then run it.
 The steps below describe the Go installer from v2.0.0 onward. Older releases install the Bash plugin. To try the Go version before release, [work from a clone](#work-from-a-clone).
 
 ```bash
-curl -fsSLO https://github.com/fascari/swiftbar-usdbrl/releases/latest/download/install.sh
+curl -fsSLO https://github.com/fascari/payments-manager/releases/latest/download/install.sh
 bash install.sh --login-item
 ```
 
@@ -125,7 +125,7 @@ git archive "$version" | tar -xf - -C "$work/source"
       CGO_ENABLED=0 GOTOOLCHAIN=local GOWORK=off GOFLAGS='' \
       go build -trimpath -buildvcs=false -ldflags "-s -w -X main.version=$version" \
       -o "$work/$binary" ./cmd
-    curl -fsSL "https://github.com/fascari/swiftbar-usdbrl/releases/download/$version/$binary" \
+    curl -fsSL "https://github.com/fascari/payments-manager/releases/download/$version/$binary" \
       -o "$work/downloaded-$binary"
     cmp "$work/$binary" "$work/downloaded-$binary" || exit 1
     shasum -a 256 "$work/$binary"

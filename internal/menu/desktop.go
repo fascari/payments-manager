@@ -7,9 +7,9 @@ import (
 	"os/exec"
 	"path/filepath"
 
-	"github.com/fascari/swiftbar-usdbrl/internal/locale"
-	"github.com/fascari/swiftbar-usdbrl/internal/payout/desktop"
-	"github.com/fascari/swiftbar-usdbrl/pkg/jsonfile"
+	"github.com/fascari/payments-manager/internal/locale"
+	"github.com/fascari/payments-manager/internal/payout/desktop"
+	"github.com/fascari/payments-manager/pkg/jsonfile"
 )
 
 const converterAppName = "USD-BRL Payments.app"

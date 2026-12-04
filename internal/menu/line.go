@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/fascari/swiftbar-usdbrl/pkg/swiftbartext"
+	"github.com/fascari/payments-manager/pkg/swiftbartext"
 )
 
 const (

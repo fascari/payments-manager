@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fascari/swiftbar-usdbrl/internal/locale"
-	"github.com/fascari/swiftbar-usdbrl/internal/menu"
-	"github.com/fascari/swiftbar-usdbrl/internal/payout/desktop"
-	"github.com/fascari/swiftbar-usdbrl/internal/payout/provider"
-	"github.com/fascari/swiftbar-usdbrl/internal/quote"
+	"github.com/fascari/payments-manager/internal/locale"
+	"github.com/fascari/payments-manager/internal/menu"
+	"github.com/fascari/payments-manager/internal/payout/desktop"
+	"github.com/fascari/payments-manager/internal/payout/provider"
+	"github.com/fascari/payments-manager/internal/quote"
 )
 
 //go:generate mockery --all --case=snake --disable-version-string --with-expecter

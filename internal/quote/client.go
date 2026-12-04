@@ -9,7 +9,7 @@ import (
 	"net/http/httptrace"
 	"time"
 
-	"github.com/fascari/swiftbar-usdbrl/pkg/boundedio"
+	"github.com/fascari/payments-manager/pkg/boundedio"
 )
 
 const (

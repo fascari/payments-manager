@@ -9,8 +9,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/fascari/swiftbar-usdbrl/pkg/filelock"
-	"github.com/fascari/swiftbar-usdbrl/pkg/jsonfile"
+	"github.com/fascari/payments-manager/pkg/filelock"
+	"github.com/fascari/payments-manager/pkg/jsonfile"
 )
 
 const paymentsFile = "payments.json"
