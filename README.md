@@ -1,39 +1,43 @@
-# PaymentsManager
+# Payments Manager
 
-SwiftBar plugin that shows the USD/BRL exchange rate in the macOS menu bar. The Go plugin checks Yahoo Finance every minute by default, falls back to AwesomeAPI and keeps the last valid quote in a local cache. It runs on macOS 12 or later, on Apple Silicon and Intel.
+macOS app that shows the USD/BRL exchange rate in the menu bar and tracks provider withdrawals. A Go engine checks Yahoo Finance, falls back to AwesomeAPI and keeps the last valid quote in a local cache. It runs on macOS 12 or later, built for Apple Silicon.
 
 ## Features
 
 - See the rate and daily change in the menu bar, for example `US$ 5.73 ▼ 1.62%`. Open the menu for the day high, day low, source, and timestamps.
 - Keep the last valid quote visible with a stale warning when both sources fail.
 - Set a target such as `5.80` and get a macOS notification once the rate reaches it.
-- Choose **Higlobe · USDC/BRL** under **Show in menu bar** to see the effective rate. When payments are saved, the bar also shows the estimated BRL still left to withdraw this month.
-- In the Higlobe menu, **PaymentsManager** records each withdrawal on **This month** after the Higlobe receipt date, edits recurring payments in **Settings**, tries one-off amounts in **Simulation**, and keeps closed months in **History** on this Mac. A payment finishes for the cycle when the withdrawn USD reaches its recurring amount.
-- Change the refresh interval or switch between English and Brazilian Portuguese from the menu.
+- Show a provider rate, such as the Higlobe VET, with the estimated BRL left to withdraw this month. See [Supported providers](docs/guide/pages/providers/index.md).
+- **Payments Manager…** opens the window to record withdrawals, edit recurring payments, simulate amounts and see history. Data stays on this Mac.
+- Change the refresh interval, switch between English and Brazilian Portuguese, or start the app at login from **Settings**.
+- Closing the window keeps the menu bar item running. **Quit** removes it.
 
 ## Tech stack
 
-- [SwiftBar](https://swiftbar.app/) runs the plugin and draws the menu.
-- Go and its standard library. A short Bash wrapper connects the binary to SwiftBar.
+- A native AppKit and SwiftUI app draws the menu bar item, the dialogs and the window.
+- Go and its standard library. The engine lives inside the app bundle and does the quotes, alerts, payments and updates.
 - [mise](https://mise.jdx.dev/) tasks for checks, tests and installation.
 
 ## Getting started
 
-Download the installer from the [latest release](https://github.com/fascari/payments-manager/releases/latest), read it, then run it. The Go installer is available starting with v2.0.0. If the latest release is older, it installs the legacy Bash plugin. To try the Go version before release, build from a clone.
+Download the installer from the [latest release](https://github.com/fascari/payments-manager/releases/latest), read it, then run it.
 
 ```bash
 curl -fsSLO https://github.com/fascari/payments-manager/releases/latest/download/install.sh
-bash install.sh --login-item
+bash install.sh
 ```
 
-Drop `--login-item` to skip starting SwiftBar at login. The installer uses [Homebrew](https://brew.sh/) if SwiftBar is missing. Run `bash install.sh --uninstall` to remove the plugin while keeping SwiftBar.
+Add `--login-item` to open the app at login. Run `bash install.sh --uninstall` to remove the app and its data.
 
-From a clone with mise installed, run `mise trust` after reviewing `mise.toml`, then `mise run install` to build and install the Go plugin.
+Version 3 no longer uses SwiftBar. Updating from version 2 removes the SwiftBar plugin and leaves SwiftBar itself installed. Your payments, withdrawals, history, alerts and settings are kept, and the app opens at login if the plugin did.
+
+From a clone with mise installed, run `mise trust` after reviewing `mise.toml`, then `mise run install` to build and install the app.
 
 ## Documentation and contributing
 
 - [Setup, configuration and removal](docs/guide/pages/dev-env/index.md)
-- [How the plugin works and how the sources behave](docs/guide/pages/how-it-works/index.md)
+- [How the app works and how the sources behave](docs/guide/pages/how-it-works/index.md)
+- [Supported providers](docs/guide/pages/providers/index.md)
 - [Report a bug or contribute a change](CONTRIBUTING.md)
 
 ## License
