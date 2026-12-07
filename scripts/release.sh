@@ -52,24 +52,33 @@ if arch -x86_64 /usr/bin/true 2>/dev/null; then
 fi
 
 arm_sum=$(checksum "$work/paymentsmanager-darwin-arm64")
-amd_sum=$(checksum "$work/paymentsmanager-darwin-amd64")
-bash scripts/build-paymentsmanager.sh "$work/PaymentsManager.app" arm64
+# The app carries the engine. Signing the helper changes its bytes, so it is
+# checked by version and signature. The standalone assets stay the unsigned build.
+PM_VERSION=$version PM_BUILD=$build_id bash scripts/build-paymentsmanager.sh \
+  "$work/PaymentsManager.app" arm64 "$work/paymentsmanager-darwin-arm64"
+helper="$work/PaymentsManager.app/Contents/Helpers/paymentsmanager"
+codesign --verify --strict "$helper" || die "invalid embedded engine signature"
+codesign --verify --strict "$work/PaymentsManager.app" || die "invalid app signature"
+if [ "$(uname -m)" = arm64 ]; then
+  [ "$("$helper" --version)" = "$version" ] || die "embedded engine version mismatch"
+fi
 /usr/bin/ditto -c -k --keepParent "$work/PaymentsManager.app" "$work/paymentsmanager.zip"
 paymentsmanager_sum=$(checksum "$work/paymentsmanager.zip")
 cp "$work/paymentsmanager-darwin-arm64" "$work/usdbrl-darwin-arm64"
 sed -E \
   -e "s|^readonly VERSION=.*|readonly VERSION='$version'|" \
-  -e "s|^readonly PLUGIN_BUILD=.*|readonly PLUGIN_BUILD='$build_id'|" \
-  -e "s|^readonly PLUGIN_ASSET_PREFIX=.*|readonly PLUGIN_ASSET_PREFIX='paymentsmanager-darwin'|" \
-  -e "s|^readonly PLUGIN_SHA256_ARM64=.*|readonly PLUGIN_SHA256_ARM64='$arm_sum'|" \
-  -e "s|^readonly PLUGIN_SHA256_AMD64=.*|readonly PLUGIN_SHA256_AMD64='$amd_sum'|" \
   -e "s|^readonly PAYMENTSMANAGER_SHA256=.*|readonly PAYMENTSMANAGER_SHA256='$paymentsmanager_sum'|" install.sh > "$work/install.sh"
 sed -i '' "s|^readonly RELEASE_ARCH=.*|readonly RELEASE_ARCH='arm64'|" "$work/install.sh"
 
 mise run lint
 mise run test
-bash scripts/parity.sh
 bash test/installer.sh "$work"
+
+if [ -n "${DRY_RUN:-}" ]; then
+  printf 'dry run: %s passed every check, nothing was committed, tagged or published\n' "$version"
+  printf 'plugin %s\napp    %s\n' "$arm_sum" "$paymentsmanager_sum"
+  exit 0
+fi
 
 cat "$work/install.sh" > install.sh
 git commit -q -m "Release $version" -- install.sh
@@ -84,12 +93,17 @@ curl -fsSLO https://github.com/fascari/payments-manager/releases/download/$versi
 bash install.sh
 \`\`\`
 
+Payments Manager now has its own menu bar item, so SwiftBar is no longer needed.
+The update removes the SwiftBar plugin and keeps SwiftBar itself. Payments,
+withdrawals, history, alerts and settings keep their contents. The data moves to
+~/Library/Application Support/PaymentsManager and the app to ~/Applications.
+
 This release supports Apple Silicon only. Intel support will be revisited.
 
-Plugin SHA-256:
+SHA-256:
 
-- PaymentsManager plugin (arm64): \`$arm_sum\`
-- Legacy updater compatibility asset: \`usdbrl-darwin-arm64\` (same binary)
-- PaymentsManager app: \`$paymentsmanager_sum\`
+- Payments Manager app: \`$paymentsmanager_sum\`
+- Engine (arm64, same build the app carries): \`$arm_sum\`
+- \`usdbrl-darwin-arm64\` is the same engine under its old name, so earlier versions can find this update
 EOF
 )"

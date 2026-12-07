@@ -2,8 +2,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# usage: build-paymentsmanager.sh [dest] [arm64|x86_64|universal] [engine]
+# With an engine binary, the app carries it in Contents/Helpers and shows its own
+# menu bar item. PM_VERSION and PM_BUILD stamp the version shown in About.
 dest=${1:-$PWD/bin/PaymentsManager.app}
 target=${2:-$(uname -m)}
+engine=${3:-}
+version=${PM_VERSION:-dev}
+build=${PM_BUILD:-$(date -u +%Y%m%d.%H%M%S)}
 work=$(mktemp -d "$(dirname "$dest")/.paymentsmanager-build.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 app="$work/PaymentsManager.app"
@@ -12,6 +18,8 @@ icon="$work/PaymentsManager.png"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$iconset"
 src=internal/payout/desktop/ui
 cp "$src/Info.plist" "$app/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string $version" "$app/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $build" "$app/Contents/Info.plist"
 for strings in "$src"/*.lproj/InfoPlist.strings; do
   lang=$(basename "$(dirname "$strings")")
   mkdir -p "$app/Contents/Resources/$lang"
@@ -40,6 +48,11 @@ case $target in
   arm64|x86_64) build "$target" "$binary" ;;
   *) exit 2 ;;
 esac
+if [ -n "$engine" ]; then
+  mkdir -p "$app/Contents/Helpers"
+  install -m 755 "$engine" "$app/Contents/Helpers/paymentsmanager"
+  codesign --force --sign - "$app/Contents/Helpers/paymentsmanager"
+fi
 codesign --force --sign - "$app"
 if [ -d "$dest" ]; then
   mv "$dest" "$work/previous"
