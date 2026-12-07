@@ -36,6 +36,8 @@ var (
 type (
 	Code string
 
+	Key string
+
 	Language struct {
 		portuguese bool
 	}
@@ -56,13 +58,13 @@ func For(code Code) Language {
 	return Language{portuguese: Resolve(code) == Portuguese}
 }
 
-func (l Language) Text(key string) string {
+func (l Language) Text(key Key) string {
 	defaults, _ := english()
 	if l.portuguese {
 		translated, _ := portuguese()
-		return cmp.Or(translated[key], defaults[key], key)
+		return cmp.Or(translated[string(key)], defaults[string(key)], string(key))
 	}
-	return cmp.Or(defaults[key], key)
+	return cmp.Or(defaults[string(key)], string(key))
 }
 
 func (l Language) Number(value float64) string {
@@ -97,9 +99,9 @@ func (l Language) Stamp(at time.Time, loc *time.Location) string {
 
 func (l Language) Ago(age time.Duration) string {
 	if age < time.Minute {
-		return l.Text("just_now")
+		return l.Text(KeyJustNow)
 	}
-	return fmt.Sprintf(l.Text("ago"), elapsed(age))
+	return fmt.Sprintf(l.Text(KeyAgo), elapsed(age))
 }
 
 func elapsed(age time.Duration) string {

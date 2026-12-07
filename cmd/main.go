@@ -3,7 +3,10 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/fascari/payments-manager/internal/cli"
 )
@@ -13,26 +16,25 @@ const versionFlag = "--version"
 var version = "dev"
 
 func main() {
-	args := os.Args[1:]
-	if len(args) > 0 && args[0] == versionFlag {
-		_, _ = fmt.Println(version)
-		return
+	if err := run(os.Args[1:], os.Stdin, os.Stdout); err != nil {
+		_, _ = fmt.Fprintln(os.Stderr, "payments-manager:", err)
+		os.Exit(1)
 	}
+}
+
+func run(args []string, stdin io.Reader, stdout io.Writer) error {
+	if len(args) > 0 && args[0] == versionFlag {
+		_, err := fmt.Fprintln(stdout, version)
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 
 	cfg, err := cli.ConfigFromEnvironment()
 	if err != nil {
-		if len(args) == 0 {
-			_, _ = fmt.Print(cli.MissingHomeMenu())
-		}
-		return
+		return fmt.Errorf("reading configuration: %w", err)
 	}
-
 	cfg.Version = version
-	runner := cli.New(cfg, cli.DependenciesFromEnvironment())
-	defer func() {
-		if recover() != nil && len(args) == 0 {
-			_, _ = fmt.Print(runner.Empty())
-		}
-	}()
-	_, _ = fmt.Print(runner.Run(context.Background(), args))
+	_, err = fmt.Fprint(stdout, cli.New(cfg, cli.DependenciesFromEnvironment()).Run(ctx, args, stdin))
+	return err
 }

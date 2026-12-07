@@ -53,7 +53,7 @@ func (c Client) Fetch(ctx context.Context, source Source, url string) (Quote, er
 		return Quote{}, FetchError{Kind: Other}
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "usdbrl-swiftbar/1.0")
+	req.Header.Set("User-Agent", "payments-manager/1.0")
 
 	// Stop the connection timer only once DNS, TCP and TLS have all completed.
 	ctx, cancel := context.WithCancelCause(ctx)

@@ -23,105 +23,108 @@ type (
 		Now       time.Time
 		Location  *time.Location
 		Language  locale.Code
-		Plugin    string
 		Alerts    []alert.Alert
 		Providers []ProviderView
+		Interval  string
 	}
 
 	renderer struct {
-		out *output
-		s   locale.Language
-		v   View
+		s locale.Language
+		v View
 	}
 )
 
-func Render(v View) string {
-	r := renderer{
-		out: new(output{}),
-		s:   locale.For(v.Language),
-		v:   v,
+func (r renderer) menu() (Item, []Item) {
+	title, details := r.quote()
+	items := []Item(details)
+	if bar, active := r.paymentsManagerBar(); active {
+		title = bar
+		items = []Item{
+			{
+				Text:     r.s.Text(locale.KeyMarketQuote),
+				Symbol:   symbolMarket,
+				Children: details,
+			},
+		}
 	}
-	r.body()
-	r.footer()
-	return r.out.text.String()
+	return title, r.withFooter(items)
 }
 
-func (r renderer) body() {
+func (r renderer) quote() (Item, list) {
 	if r.v.Quote == nil {
-		r.empty()
-		return
+		return r.noQuote()
 	}
-	r.quote(*r.v.Quote)
-}
-
-func (r renderer) empty() {
-	r.bar("US$ --.-- ⚠", "")
-	r.out.line(fmt.Sprintf("⚠ %s: %s", r.s.Text("no_quote"), cmp.Or(r.v.Reason, r.s.Text("invalid_cache"))), warnColor)
-	r.out.line(r.s.Text("no_cache"))
-}
-
-func (r renderer) quote(q quote.Quote) {
+	q := *r.v.Quote
 	price := r.s.Number(q.Price)
 	change := r.s.Number(math.Abs(q.ChangePct))
-	arrow, color := r.changeIndicator(q.ChangePct, change)
-	bar := fmt.Sprintf("US$ %s %s %s%%", price, arrow, change)
+	arrow, style := r.changeIndicator(q.ChangePct, change)
+	text := fmt.Sprintf("US$ %s %s %s%%", price, arrow, change)
 	if r.v.Reason != "" {
-		bar += " ⚠"
+		text += " ⚠"
 	}
-	converting := r.bar(bar, color)
-	label := r.s.Text("current")
-	if converting {
+	return Item{Text: text, Style: style}, r.quoteDetails(q, arrow, change, style)
+}
+
+func (r renderer) noQuote() (Item, list) {
+	var details list
+	details.add(fmt.Sprintf("⚠ %s: %s", r.s.Text(locale.KeyNoQuote), cmp.Or(r.v.Reason, r.s.Text(locale.KeyInvalidCache))), withStyle(StyleWarn))
+	details.add(r.s.Text(locale.KeyNoCache))
+	return Item{Text: "US$ --.-- ⚠"}, details
+}
+
+func (r renderer) quoteDetails(q quote.Quote, arrow, change string, style Style) list {
+	price := r.s.Number(q.Price)
+	if _, onBar := r.paymentsManagerBar(); onBar {
 		price = r.s.Decimal(strconv.FormatFloat(q.Price, 'f', 5, 64))
 	}
-	r.out.line(fmt.Sprintf("%s: R$ %s", label, price), rateColor, "size=14")
-	r.out.line(fmt.Sprintf("%s: %s %s%%", r.s.Text("change"), arrow, change), color)
-	r.out.linef("%s: R$ %s", r.s.Text("high"), r.s.Number(q.High))
-	r.out.linef("%s: R$ %s", r.s.Text("low"), r.s.Number(q.Low))
-	r.out.separator()
+	var details list
+	details.add(fmt.Sprintf("%s: R$ %s", r.s.Text(locale.KeyCurrent), price), withStyle(StyleRate), withSize(sizeRate))
+	details.add(fmt.Sprintf("%s: %s %s%%", r.s.Text(locale.KeyChange), arrow, change), withStyle(style))
+	details.append(r.value(locale.KeyHigh, q.High, cmp.Or(style, StyleRate)))
+	details.append(r.value(locale.KeyLow, q.Low, cmp.Or(style, StyleRate)))
+	details.separator()
 
 	age := r.v.Now.Sub(q.Time)
-	r.out.linef("%s: %s (%s)", r.s.Text("updated"), r.s.Stamp(q.Time, r.v.Location), r.s.Ago(age))
-	r.check(age)
+	details.add(fmt.Sprintf("%s: %s (%s)", r.s.Text(locale.KeyUpdated), r.s.Stamp(q.Time, r.v.Location), r.s.Ago(age)))
+	details = append(details, r.check(age)...)
 	if r.v.Warning != "" {
-		r.out.line("⚠ "+r.v.Warning, warnColor)
+		details.add("⚠ "+r.v.Warning, withStyle(StyleWarn))
 	}
 	name, href := q.Source.Attribution()
-	r.out.line(fmt.Sprintf("%s: %s", r.s.Text("source"), name), "href="+href)
+	details.add(fmt.Sprintf("%s: %s", r.s.Text(locale.KeySource), name), withHref(href))
+	return details
 }
 
-func (r renderer) bar(label, color string) bool {
-	if converted, style, active := r.paymentsManagerBar(); active {
-		r.out.line(converted, style)
-		r.out.separator()
-		r.totalVisibility(r.selectedProvider().ShowTotal)
-		r.out.line(r.s.Text("market_quote"), "sfimage=chart.line.uptrend.xyaxis")
-		r.out.prefix = "--"
-		return true
+func (r renderer) value(key locale.Key, amount float64, style Style) Item {
+	text := "R$ " + r.s.Number(amount)
+	return Item{
+		Text:           fmt.Sprintf("%s: %s", r.s.Text(key), text),
+		Highlight:      text,
+		HighlightStyle: style,
 	}
-	r.out.line(label, color)
-	r.out.separator()
-	return false
 }
 
-func (r renderer) changeIndicator(changePct float64, formatted string) (arrow, color string) {
+func (r renderer) changeIndicator(changePct float64, formatted string) (arrow string, style Style) {
 	if formatted == r.s.Number(0) {
 		return "•", ""
 	}
 	if changePct > 0 {
-		return "▲", upColor
+		return "▲", StyleUp
 	}
-	return "▼", downColor
+	return "▼", StyleDown
 }
 
-func (r renderer) check(age time.Duration) {
+func (r renderer) check(age time.Duration) list {
+	var lines list
 	if r.v.Reason != "" {
-		r.out.line(fmt.Sprintf("⚠ %s: %s", r.s.Text("stale"), r.v.Reason), warnColor)
-		r.out.linef("%s: %s (%s)", r.s.Text("last_ok"), r.s.Stamp(r.v.LastOK, r.v.Location), r.s.Ago(r.v.Now.Sub(r.v.LastOK)))
-		return
+		lines.add(fmt.Sprintf("⚠ %s: %s", r.s.Text(locale.KeyStale), r.v.Reason), withStyle(StyleWarn))
+		lines.add(fmt.Sprintf("%s: %s (%s)", r.s.Text(locale.KeyLastOK), r.s.Stamp(r.v.LastOK, r.v.Location), r.s.Ago(r.v.Now.Sub(r.v.LastOK))))
+		return lines
 	}
-	r.out.linef("%s %s", r.s.Text("checked"), r.v.LastOK.In(r.v.Location).Format(time.TimeOnly))
+	lines.add(fmt.Sprintf("%s %s", r.s.Text(locale.KeyChecked), r.v.LastOK.In(r.v.Location).Format(time.TimeOnly)))
 	if age > staleAfter {
-		silent := fmt.Sprintf(r.s.Text("silent"), r.s.Ago(age))
-		r.out.line(fmt.Sprintf("⚠ %s: %s", r.s.Text("stale"), silent), warnColor)
+		silent := fmt.Sprintf(r.s.Text(locale.KeySilent), r.s.Ago(age))
+		lines.add(fmt.Sprintf("⚠ %s: %s", r.s.Text(locale.KeyStale), silent), withStyle(StyleWarn))
 	}
+	return lines
 }

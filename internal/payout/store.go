@@ -55,7 +55,7 @@ func (s Service) RefreshRate(ctx context.Context) CachedRate {
 	return s.refreshRate(ctx, 0)
 }
 
-// RefreshRateOnTick reuses a recent attempt because a manual update also triggers a SwiftBar refresh.
+// RefreshRateOnTick reuses a recent attempt because a manual update also triggers a menu bar refresh.
 func (s Service) RefreshRateOnTick(ctx context.Context) CachedRate {
 	return s.refreshRate(ctx, duplicateCheck)
 }

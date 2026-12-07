@@ -1,84 +1,147 @@
 package cli
 
 import (
-	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
-	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/fascari/payments-manager/internal/cli/mocks"
+	"github.com/fascari/payments-manager/internal/alert"
 	"github.com/fascari/payments-manager/internal/locale"
 	"github.com/fascari/payments-manager/internal/menu"
-	"github.com/fascari/payments-manager/internal/payout/desktop"
-	"github.com/fascari/payments-manager/internal/quote"
+	"github.com/fascari/payments-manager/internal/payout/provider"
+	"github.com/fascari/payments-manager/internal/settings"
 )
 
-func TestDesktopAction_ShouldAcceptOnlyPaymentsManagerFlag(t *testing.T) {
+func TestRun_ShouldAnswerOnlyKnownProtocols(t *testing.T) {
 	runner := New(config(t), Dependencies{})
-	stdin := os.Stdin
-	defer func() {
-		os.Stdin = stdin
-	}()
-	input, output, err := os.Pipe()
-	require.NoError(t, err)
-	require.NoError(t, output.Close())
-	t.Cleanup(func() {
-		require.NoError(t, input.Close())
-	})
-	os.Stdin = input
 
-	got := runner.Run(t.Context(), []string{"--paymentsmanager-json"})
-
-	require.Contains(t, got, `"version":2`)
-	require.Contains(t, got, `"error":"invalid"`)
-	require.Empty(t, runner.Run(t.Context(), []string{"--converter-json"}))
-	require.Equal(t, "--paymentsmanager-json", desktop.Flag)
+	require.Contains(t, runner.Run(t.Context(), []string{"--paymentsmanager-json"}, strings.NewReader("")), `"error":"invalid"`)
+	require.Contains(t, runner.Run(t.Context(), []string{appFlag}, strings.NewReader("")), `"error":"invalid"`)
+	require.Empty(t, runner.Run(t.Context(), []string{"--converter-json"}, strings.NewReader("")))
+	require.Empty(t, runner.Run(t.Context(), nil, strings.NewReader("")))
 }
 
-func TestAddAlert_ShouldRetryInvalidDialogInput(t *testing.T) {
-	cfg := config(t)
-	runner := New(cfg, Dependencies{})
-	writeState(t, runner.paths.language, "pt\n")
-	writeState(t, runner.paths.cache, rate(quote.Yahoo, cfg.Now()).Line()+"\n")
-	prompt := "Avisar quando o USD/BRL chegar a (R$, ex.: 5,80):"
-	prompter := mocks.NewPrompter(t)
-	prompter.EXPECT().Ask(mock.Anything, prompt, "5,74").Return("inválido", nil).Once()
-	prompter.EXPECT().Ask(mock.Anything, "Valor inválido: \"inválido\". Use um número como 5,80.\n\n"+prompt, "inválido").
-		Return("5,65", nil).Once()
-	runner.dep.Prompter = prompter
-
-	got := runner.Run(t.Context(), []string{string(menu.ActionAddAlert)})
-
-	require.Empty(t, got)
-	require.Equal(t, "below 5.65\n", readState(t, runner.paths.alerts))
-}
-
-func TestSetLanguage_ShouldStoreOnlySupportedCodes(t *testing.T) {
+func TestApplyCommand_ShouldStoreSettings(t *testing.T) {
 	tests := []struct {
-		name  string
-		value string
-		want  string
+		name   string
+		action menu.Action
+		args   []string
+		file   string
+		want   string
 	}{
 		{
-			name:  "should store Portuguese",
-			value: string(locale.Portuguese),
-			want:  "pt\n",
+			name:   "should store Portuguese",
+			action: menu.ActionSetLanguage,
+			args:   []string{string(locale.Portuguese)},
+			file:   "lang",
+			want:   "pt\n",
 		},
 		{
-			name:  "should ignore an unsupported code",
-			value: "fr",
-			want:  "en\n",
+			name:   "should store a supported interval",
+			action: menu.ActionSetInterval,
+			args:   []string{"5m"},
+			file:   "interval",
+			want:   "5m\n",
+		},
+		{
+			name:   "should hide the total",
+			action: menu.SetTotal,
+			args:   []string{string(settings.TotalHidden)},
+			file:   "total-visibility",
+			want:   "hide",
+		},
+		{
+			name:   "should select the USD rate",
+			action: menu.SetDisplay,
+			args:   []string{string(menu.DisplayUSD)},
+			file:   "display",
+			want:   "usd",
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			runner := New(config(t), Dependencies{})
-			writeState(t, runner.paths.language, "en\n")
+			cfg := config(t)
+			runner := New(cfg, Dependencies{})
 
-			runner.Run(t.Context(), []string{string(menu.ActionSetLanguage), tt.value})
+			require.NoError(t, runner.applyCommand(t.Context(), tt.action, tt.args))
 
-			require.Equal(t, tt.want, readState(t, runner.paths.language))
+			require.Equal(t, tt.want, readState(t, filepath.Join(cfg.ConfigDir, tt.file)))
 		})
 	}
+}
+
+func TestApplyCommand_ShouldRejectBadInput(t *testing.T) {
+	tests := []struct {
+		name   string
+		action menu.Action
+		args   []string
+		want   error
+	}{
+		{
+			name:   "should reject an unsupported language",
+			action: menu.ActionSetLanguage,
+			args:   []string{"fr"},
+			want:   settings.ErrInvalid,
+		},
+		{
+			name:   "should reject an unsupported interval",
+			action: menu.ActionSetInterval,
+			args:   []string{"7m"},
+			want:   settings.ErrInvalid,
+		},
+		{
+			name:   "should reject an unknown provider",
+			action: menu.SetDisplay,
+			args:   []string{"nomad"},
+			want:   settings.ErrInvalid,
+		},
+		{
+			name:   "should reject a command it does not run",
+			action: menu.About,
+			want:   errUnknownCommand,
+		},
+		{
+			name:   "should reject an alert removal without its target",
+			action: menu.ActionRemoveAlert,
+			args:   []string{"above"},
+			want:   errMissingArgs,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := config(t)
+			runner := New(cfg, Dependencies{})
+
+			require.ErrorIs(t, runner.applyCommand(t.Context(), tt.action, tt.args), tt.want)
+
+			require.NoDirExists(t, cfg.ConfigDir)
+		})
+	}
+}
+
+func TestApplyCommand_ShouldSelectKnownProvider(t *testing.T) {
+	cfg := config(t)
+	source := provider.Source{
+		Details: provider.Details{ID: "higlobe", Currency: "USDC"},
+	}
+	runner := New(cfg, Dependencies{providers: []provider.Source{source}})
+
+	require.NoError(t, runner.applyCommand(t.Context(), menu.SetDisplay, []string{"higlobe"}))
+
+	require.Equal(t, "higlobe", readState(t, filepath.Join(cfg.ConfigDir, "display")))
+}
+
+func TestApplyCommand_ShouldRemoveAndClearAlerts(t *testing.T) {
+	cfg := config(t)
+	runner := New(cfg, Dependencies{})
+	path := filepath.Join(cfg.ConfigDir, alert.File)
+	writeState(t, path, "above 5.8\nbelow 5.6\n")
+
+	require.NoError(t, runner.applyCommand(t.Context(), menu.ActionRemoveAlert, []string{"above", "5.8"}))
+	require.Equal(t, "below 5.6\n", readState(t, path))
+
+	require.NoError(t, runner.applyCommand(t.Context(), menu.ActionClearAlerts, nil))
+	require.NoFileExists(t, path)
 }

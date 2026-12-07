@@ -1,0 +1,206 @@
+{
+  "title": {
+    "text": "≈ R$ 8.278,41 · 5,5189/USDC"
+  },
+  "items": [
+    {
+      "text": "Cotação de mercado · USD/BRL",
+      "symbol": "chart.line.uptrend.xyaxis",
+      "children": [
+        {
+          "text": "⚠ Sem cotação disponível: cache inválido",
+          "style": "warn"
+        },
+        {
+          "text": "Nenhuma cotação válida em cache."
+        }
+      ]
+    },
+    {
+      "text": "Higlobe",
+      "icon": "AQ==",
+      "children": [
+        {
+          "text": "Site",
+          "href": "https://higlobe.com"
+        },
+        {
+          "separator": true
+        },
+        {
+          "text": "Total mensal est.: R$ 8.278,41",
+          "highlight": "R$ 8.278,41",
+          "highlight_style": "rate"
+        },
+        {
+          "text": "VET: R$ 5,5189/USDC",
+          "highlight": "R$ 5,5189/USDC",
+          "highlight_style": "rate"
+        },
+        {
+          "text": "Consultada em 27/11/2026 16:17:00"
+        }
+      ]
+    },
+    {
+      "separator": true
+    },
+    {
+      "text": "Atualizar agora",
+      "symbol": "arrow.clockwise",
+      "action": "--refresh-now"
+    },
+    {
+      "text": "Payments Manager…",
+      "symbol": "calculator",
+      "action": "--open-paymentsmanager",
+      "args": [
+        "higlobe"
+      ]
+    },
+    {
+      "separator": true
+    },
+    {
+      "text": "Alertas",
+      "symbol": "bell",
+      "children": [
+        {
+          "text": "Adicionar alerta…",
+          "action": "--add-alert"
+        }
+      ]
+    },
+    {
+      "text": "Ajustes",
+      "symbol": "gearshape",
+      "children": [
+        {
+          "text": "Exibir na barra",
+          "children": [
+            {
+              "text": "Cotação USD/BRL",
+              "action": "--set-display",
+              "args": [
+                "usd"
+              ]
+            },
+            {
+              "text": "Higlobe · USDC/BRL",
+              "action": "--set-display",
+              "args": [
+                "higlobe"
+              ],
+              "checked": true
+            }
+          ]
+        },
+        {
+          "text": "Ocultar total da barra",
+          "symbol": "eye.slash",
+          "action": "--set-total-visibility",
+          "args": [
+            "hide"
+          ]
+        },
+        {
+          "text": "Intervalo de atualização",
+          "children": [
+            {
+              "text": "30 s",
+              "action": "--set-interval",
+              "args": [
+                "30s"
+              ]
+            },
+            {
+              "text": "1 min",
+              "action": "--set-interval",
+              "args": [
+                "1m"
+              ]
+            },
+            {
+              "text": "5 min",
+              "action": "--set-interval",
+              "args": [
+                "5m"
+              ],
+              "checked": true
+            },
+            {
+              "text": "15 min",
+              "action": "--set-interval",
+              "args": [
+                "15m"
+              ]
+            },
+            {
+              "text": "30 min",
+              "action": "--set-interval",
+              "args": [
+                "30m"
+              ]
+            }
+          ]
+        },
+        {
+          "text": "Idioma",
+          "children": [
+            {
+              "text": "English",
+              "action": "--set-lang",
+              "args": [
+                "en"
+              ]
+            },
+            {
+              "text": "Português",
+              "action": "--set-lang",
+              "args": [
+                "pt"
+              ],
+              "checked": true
+            }
+          ]
+        },
+        {
+          "text": "Abrir ao iniciar sessão",
+          "action": "--launch-at-login"
+        }
+      ]
+    },
+    {
+      "separator": true
+    },
+    {
+      "text": "Sobre",
+      "symbol": "info.circle",
+      "action": "--about"
+    },
+    {
+      "text": "Sair",
+      "action": "--quit"
+    }
+  ],
+  "texts": {
+    "about_close": "Fechar",
+    "about_version": "Versão: %s",
+    "alert_invalid": "Valor inválido: \"%s\". Use um número como 5,80.",
+    "alert_no_rate": "Sem cotação para comparar ainda.",
+    "alert_prompt": "Avisar quando o USD/BRL chegar a (R$, ex.: 5,80):",
+    "cancel": "Cancelar",
+    "check_updates": "Verificar atualizações…",
+    "ok": "OK",
+    "update_accept": "Atualizar",
+    "update_available": "A versão %s está disponível. Instalar agora?",
+    "update_available_dev": "A versão %s está disponível. A versão de desenvolvimento instalada pode conter alterações mais recentes. Substituí-la pela versão publicada?",
+    "update_cancel": "Agora não",
+    "update_check_failed": "Não foi possível verificar atualizações. Tente novamente mais tarde.",
+    "update_current": "Você já está usando a versão mais recente.",
+    "update_incompatible": "A versão %s não está disponível para este Mac.",
+    "update_install_failed": "Não foi possível instalar a atualização. Tente novamente mais tarde.",
+    "update_installed": "Versão %s instalada. Se o Payments Manager estiver aberto, feche e abra novamente.",
+    "update_unknown": "Não é possível comparar a versão instalada com as versões publicadas."
+  }
+}

@@ -12,14 +12,15 @@ const (
 	SetTotal            Action = "--set-total-visibility"
 	About               Action = "--about"
 
-	DisplayUSD Display = "usd"
+	// ActionRefreshNow is handled by the app itself, as are ActionLaunchAtLogin and ActionQuit.
+	ActionRefreshNow    Action = "--refresh-now"
+	ActionLaunchAtLogin Action = "--launch-at-login"
+	ActionQuit          Action = "--quit"
 
-	TotalShown  TotalVisibility = "show"
-	TotalHidden TotalVisibility = "hide"
+	DisplayUSD Display = "usd"
 )
 
 type (
-	Action          string
-	Display         string
-	TotalVisibility string
+	Action  string
+	Display string
 )

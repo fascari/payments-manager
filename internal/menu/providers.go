@@ -2,14 +2,14 @@ package menu
 
 import (
 	"cmp"
-	"encoding/base64"
 	"fmt"
 	"math"
 	"strconv"
 	"time"
 
+	"github.com/fascari/payments-manager/internal/locale"
 	"github.com/fascari/payments-manager/internal/payout/provider"
-	"github.com/fascari/payments-manager/pkg/swiftbartext"
+	"github.com/fascari/payments-manager/internal/settings"
 )
 
 type ProviderView struct {
@@ -31,10 +31,10 @@ func (v ProviderView) Active() bool {
 	return v.Provider.ID != "" && string(v.Display) == v.Provider.ID
 }
 
-func (r renderer) paymentsManagerBar() (string, string, bool) {
+func (r renderer) paymentsManagerBar() (Item, bool) {
 	v := r.selectedProvider()
 	if !v.Active() {
-		return "", "", false
+		return Item{}, false
 	}
 	text := "R$ —"
 	switch {
@@ -52,28 +52,31 @@ func (r renderer) paymentsManagerBar() (string, string, bool) {
 		}
 	}
 	if v.Stale {
-		return text + " ⚠", warnColor, true
+		return Item{
+			Text:  text + " ⚠",
+			Style: StyleWarn,
+		}, true
 	}
-	if arrow, style := r.marketDirection(); arrow != "" {
-		return text + " :" + arrow + ":", style, true
-	}
-	return text, "", true
+	return Item{
+		Text:  text,
+		Trend: r.marketTrend(),
+	}, true
 }
 
-func (r renderer) marketDirection() (string, string) {
+func (r renderer) marketTrend() Trend {
 	q := r.v.Quote
 	if q == nil || r.v.Reason != "" || r.v.Now.Sub(q.Time) > staleAfter {
-		return "", ""
+		return ""
 	}
 	change := r.s.Number(math.Abs(q.ChangePct))
-	_, color := r.changeIndicator(q.ChangePct, change)
-	switch color {
-	case upColor:
-		return "arrow.up", "sfcolor=#1a7f37,#3fb950"
-	case downColor:
-		return "arrow.down", "sfcolor=#cf222e,#ff7b72"
+	_, style := r.changeIndicator(q.ChangePct, change)
+	switch style {
+	case StyleUp:
+		return TrendUp
+	case StyleDown:
+		return TrendDown
 	default:
-		return "", ""
+		return ""
 	}
 }
 
@@ -86,64 +89,70 @@ func (r renderer) selectedProvider() ProviderView {
 	return ProviderView{}
 }
 
-func (r renderer) providers() {
-	if len(r.v.Providers) == 0 {
-		return
-	}
-	r.displayMenu()
+func (r renderer) providerMenus() []Item {
+	menus := make([]Item, 0, len(r.v.Providers))
 	for _, view := range r.v.Providers {
-		r.paymentsManagerMenu(view)
+		menus = append(menus, r.paymentsManagerMenu(view))
 	}
+	return menus
 }
 
-func (r renderer) paymentsManagerMenu(v ProviderView) {
-	params := []string(nil)
-	if len(v.Icon) > 0 {
-		params = append(params, "image="+base64.StdEncoding.EncodeToString(v.Icon))
-	}
-	r.out.line(v.Provider.Name, params...)
-	r.paymentsManagerAction(OpenPaymentsManager, v.Provider.ID, r.s.Text("paymentsmanager_open"))
+func (r renderer) paymentsManagerMenu(v ProviderView) Item {
+	var children list
 	if v.Provider.Link != "" {
-		r.providerItem(r.s.Text("paymentsmanager_link"), "href="+v.Provider.Link)
+		children.add(r.s.Text(locale.KeyPaymentsManagerLink), withHref(v.Provider.Link))
+		children.separator()
 	}
-	r.out.separator()
 	if v.ShowTotal && v.HasTotal && v.Active() {
-		r.providerItem(fmt.Sprintf(r.s.Text("paymentsmanager_total"), r.s.Cents(v.Total)))
+		total := "R$ " + r.s.Cents(v.Total)
+		children.add(fmt.Sprintf(r.s.Text(locale.KeyPaymentsManagerTotal), total), withHighlight(total, StyleRate))
 	}
-	r.paymentsManagerStatus(v)
+	children = append(children, r.paymentsManagerStatus(v)...)
+	return Item{
+		Text:     v.Provider.Name,
+		Icon:     v.Icon,
+		Children: children,
+	}
 }
 
-func (r renderer) totalVisibility(shown bool) {
-	label, icon, value := "show_total", "eye", TotalShown
+func (r renderer) totalVisibility(shown bool) Item {
+	label, icon, value := locale.KeyShowTotal, symbolShow, settings.TotalShown
 	if shown {
-		label, icon, value = "hide_total", "eye.slash", TotalHidden
+		label, icon, value = locale.KeyHideTotal, symbolHide, settings.TotalHidden
 	}
-	params := command(r.v.Plugin, SetTotal, string(value))
-	r.out.line(r.s.Text(label), append(params, "sfimage="+icon, "terminal=false", "refresh=true")...)
+	return Item{
+		Text:   r.s.Text(label),
+		Symbol: icon,
+		Action: SetTotal,
+		Args:   []string{string(value)},
+	}
 }
 
-func (r renderer) paymentsManagerStatus(v ProviderView) {
+func (r renderer) paymentsManagerStatus(v ProviderView) list {
+	var lines list
 	if v.Rate == "" {
 		if v.Failed {
-			r.providerItem(r.s.Text("paymentsmanager_failed"), warnColor)
-			r.failedAttempt(v)
-			return
+			lines.add(r.s.Text(locale.KeyPaymentsManagerFailed), withStyle(StyleWarn))
+			lines = append(lines, r.failedAttempt(v)...)
+			return lines
 		}
-		r.providerItem(r.s.Text("paymentsmanager_no_rate"))
-		return
+		lines.add(r.s.Text(locale.KeyPaymentsManagerNoRate))
+		return lines
 	}
 	if v.Payments > 0 && !v.HasTotal {
-		r.providerItem(fmt.Sprintf(r.s.Text("paymentsmanager_invalid_amount"), v.Provider.Currency), warnColor)
+		lines.add(fmt.Sprintf(r.s.Text(locale.KeyPaymentsManagerInvalidAmount), v.Provider.Currency), withStyle(StyleWarn))
 	}
-	r.providerItem(fmt.Sprintf(r.s.Text("paymentsmanager_rate"), r.s.Decimal(formatProviderRate(v.Rate)), v.Provider.Currency))
+	rate := fmt.Sprintf("R$ %s/%s", r.s.Decimal(formatProviderRate(v.Rate)), v.Provider.Currency)
+	lines.add(fmt.Sprintf(r.s.Text(locale.KeyPaymentsManagerRate), rate), withHighlight(rate, StyleRate))
 	location := cmp.Or(r.v.Location, time.Local)
-	r.providerItem(fmt.Sprintf(r.s.Text("paymentsmanager_checked"), r.s.Stamp(v.Checked, location)))
+	lines.add(fmt.Sprintf(r.s.Text(locale.KeyPaymentsManagerChecked), r.s.Stamp(v.Checked, location)))
 	if v.Stale {
-		r.providerItem(r.s.Text("paymentsmanager_stale"), warnColor)
+		lines.add(r.s.Text(locale.KeyPaymentsManagerStale), withStyle(StyleWarn))
 	}
 	if v.Failed {
-		r.failedAttempt(v)
+		lines = append(lines, r.failedAttempt(v)...)
 	}
+	return lines
 }
 
 func formatProviderRate(raw string) string {
@@ -154,35 +163,47 @@ func formatProviderRate(raw string) string {
 	return strconv.FormatFloat(rate, 'f', 4, 64)
 }
 
-func (r renderer) failedAttempt(v ProviderView) {
+func (r renderer) failedAttempt(v ProviderView) list {
+	var lines list
 	if !v.Attempted.IsZero() {
 		location := cmp.Or(r.v.Location, time.Local)
-		r.providerItem(fmt.Sprintf(r.s.Text("paymentsmanager_attempted"), r.s.Stamp(v.Attempted, location)))
+		lines.add(fmt.Sprintf(r.s.Text(locale.KeyPaymentsManagerAttempted), r.s.Stamp(v.Attempted, location)))
 	}
+	return lines
 }
 
-func (r renderer) providerItem(label string, params ...string) {
-	r.out.line("--"+label, params...)
+func (r renderer) openPaymentsManager() (Item, bool) {
+	if len(r.v.Providers) == 0 {
+		return Item{}, false
+	}
+	id := cmp.Or(r.selectedProvider().Provider.ID, r.v.Providers[0].Provider.ID)
+	return Item{
+		Text:   r.s.Text(locale.KeyPaymentsManagerOpen),
+		Symbol: symbolOpen,
+		Action: OpenPaymentsManager,
+		Args:   []string{id},
+	}, true
 }
 
-func (r renderer) paymentsManagerAction(action Action, id, label string) {
-	params := command(r.v.Plugin, action, id)
-	params = append(params, "sfimage=calculator")
-	r.providerItem(label, append(params, "terminal=false", "refresh=true")...)
-}
-
-func (r renderer) displayMenu() {
-	r.out.line(r.s.Text("display"))
-	r.displayOption(DisplayUSD, r.s.Text("display_usd"))
+func (r renderer) displayMenu() Item {
+	options := list{r.displayOption(DisplayUSD, r.s.Text(locale.KeyDisplayUSD))}
 	for _, v := range r.v.Providers {
 		label := v.Provider.Name + " · " + v.Provider.Currency + "/BRL"
-		r.displayOption(Display(v.Provider.ID), label)
+		options.append(r.displayOption(Display(v.Provider.ID), label))
+	}
+	return Item{
+		Text:     r.s.Text(locale.KeyDisplay),
+		Children: options,
 	}
 }
 
-func (r renderer) displayOption(display Display, label string) {
-	params := swiftbartext.Command(r.v.Plugin, string(SetDisplay), string(display))
+func (r renderer) displayOption(display Display, label string) Item {
 	active := r.selectedProvider()
 	selected := string(display) == active.Provider.ID || (!active.Active() && display == DisplayUSD)
-	r.out.line("--"+label, append(params, "terminal=false", "refresh=true", swiftbartext.Checked(selected))...)
+	return Item{
+		Text:    label,
+		Action:  SetDisplay,
+		Args:    []string{string(display)},
+		Checked: selected,
+	}
 }

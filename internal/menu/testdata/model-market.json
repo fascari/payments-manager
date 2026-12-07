@@ -1,0 +1,219 @@
+{
+  "title": {
+    "text": "**** · 5.6000/USDC",
+    "trend": "down"
+  },
+  "items": [
+    {
+      "text": "Market quote · USD/BRL",
+      "symbol": "chart.line.uptrend.xyaxis",
+      "children": [
+        {
+          "text": "Current rate: R$ 5.55000",
+          "style": "rate",
+          "size": 14
+        },
+        {
+          "text": "Daily change: ▼ 1.65%",
+          "style": "down"
+        },
+        {
+          "text": "Day high: R$ 5.65",
+          "highlight": "R$ 5.65",
+          "highlight_style": "down"
+        },
+        {
+          "text": "Day low: R$ 5.45",
+          "highlight": "R$ 5.45",
+          "highlight_style": "down"
+        },
+        {
+          "separator": true
+        },
+        {
+          "text": "Source updated: 2026-11-27 16:17:00 (just now)"
+        },
+        {
+          "text": "Checked at 16:17:00"
+        },
+        {
+          "text": "Source: Yahoo Finance",
+          "href": "https://finance.yahoo.com/quote/USDBRL%3DX/"
+        }
+      ]
+    },
+    {
+      "text": "Higlobe",
+      "children": [
+        {
+          "text": "VET: R$ 5.6000/USDC",
+          "highlight": "R$ 5.6000/USDC",
+          "highlight_style": "rate"
+        },
+        {
+          "text": "Checked at 2026-11-27 16:17:00"
+        }
+      ]
+    },
+    {
+      "separator": true
+    },
+    {
+      "text": "Refresh now",
+      "symbol": "arrow.clockwise",
+      "action": "--refresh-now"
+    },
+    {
+      "text": "Payments Manager…",
+      "symbol": "calculator",
+      "action": "--open-paymentsmanager",
+      "args": [
+        "higlobe"
+      ]
+    },
+    {
+      "separator": true
+    },
+    {
+      "text": "Alerts",
+      "symbol": "bell",
+      "children": [
+        {
+          "text": "Add alert…",
+          "action": "--add-alert"
+        }
+      ]
+    },
+    {
+      "text": "Settings",
+      "symbol": "gearshape",
+      "children": [
+        {
+          "text": "Show in menu bar",
+          "children": [
+            {
+              "text": "USD/BRL rate",
+              "action": "--set-display",
+              "args": [
+                "usd"
+              ]
+            },
+            {
+              "text": "Higlobe · USDC/BRL",
+              "action": "--set-display",
+              "args": [
+                "higlobe"
+              ],
+              "checked": true
+            }
+          ]
+        },
+        {
+          "text": "Show total in menu bar",
+          "symbol": "eye",
+          "action": "--set-total-visibility",
+          "args": [
+            "show"
+          ]
+        },
+        {
+          "text": "Refresh interval",
+          "children": [
+            {
+              "text": "30 s",
+              "action": "--set-interval",
+              "args": [
+                "30s"
+              ]
+            },
+            {
+              "text": "1 min",
+              "action": "--set-interval",
+              "args": [
+                "1m"
+              ]
+            },
+            {
+              "text": "5 min",
+              "action": "--set-interval",
+              "args": [
+                "5m"
+              ],
+              "checked": true
+            },
+            {
+              "text": "15 min",
+              "action": "--set-interval",
+              "args": [
+                "15m"
+              ]
+            },
+            {
+              "text": "30 min",
+              "action": "--set-interval",
+              "args": [
+                "30m"
+              ]
+            }
+          ]
+        },
+        {
+          "text": "Language",
+          "children": [
+            {
+              "text": "English",
+              "action": "--set-lang",
+              "args": [
+                "en"
+              ],
+              "checked": true
+            },
+            {
+              "text": "Português",
+              "action": "--set-lang",
+              "args": [
+                "pt"
+              ]
+            }
+          ]
+        },
+        {
+          "text": "Launch at login",
+          "action": "--launch-at-login"
+        }
+      ]
+    },
+    {
+      "separator": true
+    },
+    {
+      "text": "About",
+      "symbol": "info.circle",
+      "action": "--about"
+    },
+    {
+      "text": "Quit",
+      "action": "--quit"
+    }
+  ],
+  "texts": {
+    "about_close": "Close",
+    "about_version": "Version: %s",
+    "alert_invalid": "Invalid value: \"%s\". Use a number like 5.80.",
+    "alert_no_rate": "No rate to compare with yet.",
+    "alert_prompt": "Notify me when USD/BRL reaches (R$, e.g. 5.80):",
+    "cancel": "Cancel",
+    "check_updates": "Check for updates…",
+    "ok": "OK",
+    "update_accept": "Update",
+    "update_available": "Version %s is available. Install it now?",
+    "update_available_dev": "Version %s is available. The installed development build may contain newer changes. Replace it with the published version?",
+    "update_cancel": "Not now",
+    "update_check_failed": "Could not check for updates. Try again later.",
+    "update_current": "You’re already using the latest version.",
+    "update_incompatible": "Version %s is not available for this Mac.",
+    "update_install_failed": "Could not install the update. Try again later.",
+    "update_installed": "Version %s installed. If Payments Manager is open, quit and reopen it.",
+    "update_unknown": "The installed version cannot be compared with published releases."
+  }
+}

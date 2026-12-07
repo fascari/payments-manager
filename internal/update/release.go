@@ -9,13 +9,13 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/fascari/payments-manager/pkg/atomicfile"
 	"github.com/fascari/payments-manager/pkg/boundedio"
 )
 
@@ -31,13 +31,21 @@ var (
 	digestPattern  = regexp.MustCompile(`^sha256:[a-f0-9]{64}$`)
 )
 
-type Release struct {
-	Tag    string `json:"tag_name"`
-	Assets []struct {
-		Name   string `json:"name"`
-		Digest string `json:"digest"`
-	} `json:"assets"`
-}
+type (
+	Release struct {
+		Tag    string `json:"tag_name"`
+		Assets []struct {
+			Name   string `json:"name"`
+			Digest string `json:"digest"`
+		} `json:"assets"`
+	}
+
+	// Prepared carries SHA256 so the caller can check the file again right before running it.
+	Prepared struct {
+		Path   string
+		SHA256 string
+	}
+)
 
 func ValidVersion(version string) bool {
 	return versionPattern.MatchString(version)
@@ -92,23 +100,22 @@ func (r Release) digest(name string) string {
 	return ""
 }
 
-func (r Release) Install(ctx context.Context, client *http.Client) error {
+// PrepareInstaller does not run the script, so the caller can start it after it
+// quits. An older stored script is removed first, so a failed verification never
+// leaves one that looks valid.
+func (r Release) PrepareInstaller(ctx context.Context, client *http.Client, dir string) (Prepared, error) {
+	path := filepath.Join(dir, installerName)
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return Prepared{}, fmt.Errorf("removing the previous installer: %w", err)
+	}
 	script, err := r.installer(ctx, client)
 	if err != nil {
-		return err
+		return Prepared{}, err
 	}
-	dir, err := os.MkdirTemp("", "usdbrl-update-")
-	if err != nil {
-		return fmt.Errorf("creating update directory: %w", err)
+	if err := atomicfile.Write(path, string(script)); err != nil {
+		return Prepared{}, fmt.Errorf("saving verified installer: %w", err)
 	}
-	defer func() {
-		_ = os.RemoveAll(dir)
-	}()
-	path := filepath.Join(dir, installerName)
-	if err := os.WriteFile(path, script, 0o600); err != nil {
-		return fmt.Errorf("saving verified installer: %w", err)
-	}
-	return exec.CommandContext(ctx, "/bin/bash", path).Run()
+	return Prepared{Path: path, SHA256: r.digest(installerName)}, nil
 }
 
 func (r Release) installer(ctx context.Context, client *http.Client) ([]byte, error) {

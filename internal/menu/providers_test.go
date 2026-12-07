@@ -11,8 +11,8 @@ import (
 	"github.com/fascari/payments-manager/internal/payout/provider"
 )
 
-func TestRender_ShouldShowOnlyProviderRateWithoutPayments(t *testing.T) {
-	got := Render(View{
+func TestMenu_ShouldShowOnlyProviderRateWithoutPayments(t *testing.T) {
+	got := plainText(View{
 		Language: locale.English,
 		Providers: []ProviderView{{
 			Provider:  provider.Details{ID: testHiglobeID, Currency: testCurrencyUSDC},
@@ -26,10 +26,10 @@ func TestRender_ShouldShowOnlyProviderRateWithoutPayments(t *testing.T) {
 	require.Equal(t, "R$ 5.5389/USDC", bar)
 }
 
-func TestRender_ShouldUseSelectedProvidersRate(t *testing.T) {
+func TestMenu_ShouldUseSelectedProvidersRate(t *testing.T) {
 	const selectedID = "sample-usdc"
 	now := time.Date(2026, 11, 27, 16, 17, 0, 0, time.UTC)
-	got := Render(View{
+	view := View{
 		Location: time.UTC, Language: locale.Portuguese,
 		Providers: []ProviderView{
 			{
@@ -52,25 +52,22 @@ func TestRender_ShouldUseSelectedProvidersRate(t *testing.T) {
 				Payments:  2,
 			},
 		},
-	})
+	}
+	got := plainText(view)
 	require.Contains(t, got, "≈ R$ 8.278,41 · 5,5189/USDC\n")
 	require.NotContains(t, got, "Provedores")
 	require.Contains(t, got, "\nExample USD\n")
-	require.Contains(t, got, "\nExample USDC | image=")
-	require.Contains(t, got, "param1=--open-paymentsmanager param2=sample-usdc")
-	require.Contains(t, got, "Taxa efetiva de referência: R$ 5,5189 por USDC")
-	require.Contains(t, got, "Cotação consultada em 27/11/2026 16:17:00")
-	require.Contains(t, got, "--Site | href=https://example.com\n")
-	require.NotContains(t, got, "param1=--add-payment")
-	require.NotContains(t, got, "param1=--manage-payments")
-	require.NotContains(t, got, "param1=--refresh-provider")
-	require.NotContains(t, got, "param1=--simulate-conversion")
+	require.Contains(t, got, "\nExample USDC\n")
+	require.Contains(t, actionsOf(view), "--open-paymentsmanager sample-usdc")
+	require.Contains(t, got, "VET: R$ 5,5189/USDC")
+	require.Contains(t, got, "Consultada em 27/11/2026 16:17:00")
+	require.Contains(t, got, "--Site\n")
 	require.NotContains(t, got, "R$ 5.518,94")
 }
 
-func TestRender_ShouldShowFirstFailedAttempt(t *testing.T) {
+func TestMenu_ShouldShowFirstFailedAttempt(t *testing.T) {
 	attempted := time.Date(2026, 11, 27, 16, 17, 0, 0, time.UTC)
-	got := Render(View{
+	got := plainText(View{
 		Location: time.UTC,
 		Providers: []ProviderView{
 			{
@@ -86,12 +83,12 @@ func TestRender_ShouldShowFirstFailedAttempt(t *testing.T) {
 	require.Contains(t, got, "\n--Last attempt failed at 2026-11-27 16:17:00")
 }
 
-func TestRender_ShouldKeepStaleRateWarning(t *testing.T) {
-	got := Render(View{
+func TestMenu_ShouldKeepStaleRateWarning(t *testing.T) {
+	got := plainText(View{
 		Language: locale.Portuguese,
 		Providers: []ProviderView{{
 			Provider: provider.Details{ID: testProviderID, Name: "Example", Currency: testCurrencyUSDC},
-			Rate:     "5.5",
+			Rate:     testRate,
 			Stale:    true,
 		}},
 	})

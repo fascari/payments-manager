@@ -1,9 +1,11 @@
 package menu
 
 import (
+	"fmt"
+
 	"github.com/fascari/payments-manager/internal/alert"
 	"github.com/fascari/payments-manager/internal/locale"
-	"github.com/fascari/payments-manager/pkg/swiftbartext"
+	"github.com/fascari/payments-manager/internal/settings"
 )
 
 var languages = [...]struct {
@@ -20,59 +22,84 @@ var languages = [...]struct {
 	},
 }
 
-func (r renderer) footer() {
-	marketSubmenu := r.out.prefix != ""
-	if marketSubmenu {
-		r.out.separator()
-		r.alerts()
-		r.out.prefix = ""
+func (r renderer) withFooter(items []Item) []Item {
+	menu := list(items)
+	if _, onBar := r.paymentsManagerBar(); !onBar && len(r.v.Providers) > 0 {
+		menu.separator()
 	}
-	r.out.separator()
-	r.out.line(r.s.Text("refresh"), "sfimage=arrow.clockwise", "refresh=true")
-	r.providers()
-	if !marketSubmenu {
-		r.alerts()
+	menu = append(menu, r.providerMenus()...)
+	menu.separator()
+	menu.add(r.s.Text(locale.KeyRefresh), withSymbol(symbolRefresh), withAction(ActionRefreshNow))
+	if open, ok := r.openPaymentsManager(); ok {
+		menu.append(open)
 	}
-	r.intervals()
-	r.languages()
-	about := command(r.v.Plugin, About)
-	r.out.line(r.s.Text("about"), append(about, "sfimage=info.circle", "terminal=false", "refresh=true")...)
+	menu.separator()
+	menu.append(r.alerts())
+	menu.append(r.settings())
+	menu.separator()
+	menu.add(r.s.Text(locale.KeyAbout), withAction(About), withSymbol(symbolAbout))
+	menu.add(r.s.Text(locale.KeyQuit), withAction(ActionQuit))
+	return menu
 }
 
-func (r renderer) alerts() {
-	r.out.line(r.s.Text("alerts"), "sfimage=bell")
+func (r renderer) alerts() Item {
+	var children list
 	for _, a := range r.v.Alerts {
 		sign := "≤"
 		if a.Direction == alert.Above {
 			sign = "≥"
 		}
-		params := command(r.v.Plugin, ActionRemoveAlert, string(a.Direction), a.Target)
-		r.out.item(sign+" R$ "+r.s.Number(a.Value), append(params, "terminal=false", "refresh=true")...)
+		children.add(fmt.Sprintf("%s R$ %s", sign, r.s.Number(a.Value)), withAction(ActionRemoveAlert, string(a.Direction), a.Target))
 	}
-	add := command(r.v.Plugin, ActionAddAlert)
-	r.out.item(r.s.Text("add_alert"), append(add, "terminal=false", "refresh=true")...)
-	if len(r.v.Alerts) == 0 {
-		return
+	children.add(r.s.Text(locale.KeyAddAlert), withAction(ActionAddAlert))
+	if len(r.v.Alerts) > 0 {
+		children.add(r.s.Text(locale.KeyClearAlerts), withAction(ActionClearAlerts))
+		children.add(r.s.Text(locale.KeyAlertHint), withSize(sizeHint))
 	}
-	clearAlerts := command(r.v.Plugin, ActionClearAlerts)
-	r.out.item(r.s.Text("clear_alerts"), append(clearAlerts, "terminal=false", "refresh=true")...)
-	r.out.item(r.s.Text("alert_hint"), "size=11")
-}
-
-func (r renderer) intervals() {
-	r.out.line(r.s.Text("interval"))
-	current, _ := IntervalOf(r.v.Plugin)
-	for _, interval := range intervals {
-		params := command(r.v.Plugin, ActionSetInterval, interval)
-		r.out.item(intervalLabel(interval), append(params, "terminal=false", swiftbartext.Checked(interval == current))...)
+	return Item{
+		Text:     r.s.Text(locale.KeyAlerts),
+		Symbol:   symbolAlerts,
+		Children: children,
 	}
 }
 
-func (r renderer) languages() {
-	r.out.line(r.s.Text("language"))
+func (r renderer) settings() Item {
+	var children list
+	if len(r.v.Providers) > 0 {
+		children.append(r.displayMenu())
+	}
+	if selected := r.selectedProvider(); selected.Active() {
+		children.append(r.totalVisibility(selected.ShowTotal))
+	}
+	children.append(r.intervals())
+	children.append(r.languages())
+	children.add(r.s.Text(locale.KeyLaunchAtLogin), withAction(ActionLaunchAtLogin))
+	return Item{
+		Text:     r.s.Text(locale.KeySettings),
+		Symbol:   symbolSettings,
+		Children: children,
+	}
+}
+
+func (r renderer) intervals() Item {
+	var options list
+	for _, interval := range settings.Intervals() {
+		options.add(intervalLabel(interval), withAction(ActionSetInterval, interval), withChecked(interval == r.v.Interval))
+	}
+	return Item{
+		Text:     r.s.Text(locale.KeyInterval),
+		Children: options,
+	}
+}
+
+func (r renderer) languages() Item {
+	var options list
 	current := locale.Resolve(r.v.Language)
 	for _, language := range languages {
-		params := command(r.v.Plugin, ActionSetLanguage, string(language.code))
-		r.out.item(language.name, append(params, "terminal=false", "refresh=true", swiftbartext.Checked(language.code == current))...)
+		options.add(language.name, withAction(ActionSetLanguage, string(language.code)), withChecked(language.code == current))
+	}
+	return Item{
+		Text:     r.s.Text(locale.KeyLanguage),
+		Children: options,
 	}
 }

@@ -1,0 +1,190 @@
+{
+  "title": {
+    "text": "US$ 5.74 • 0.00%"
+  },
+  "items": [
+    {
+      "text": "Current rate: R$ 5.74",
+      "style": "rate",
+      "size": 14
+    },
+    {
+      "text": "Daily change: • 0.00%"
+    },
+    {
+      "text": "Day high: R$ 5.82",
+      "highlight": "R$ 5.82",
+      "highlight_style": "rate"
+    },
+    {
+      "text": "Day low: R$ 5.62",
+      "highlight": "R$ 5.62",
+      "highlight_style": "rate"
+    },
+    {
+      "separator": true
+    },
+    {
+      "text": "Source updated: 2026-11-26 14:44:59 (15 min ago)"
+    },
+    {
+      "text": "Checked at 14:59:30"
+    },
+    {
+      "text": "⚠ Stale quote: last source quote 15 min ago (market may be closed)",
+      "style": "warn"
+    },
+    {
+      "text": "Source: Yahoo Finance",
+      "href": "https://finance.yahoo.com/quote/USDBRL%3DX/"
+    },
+    {
+      "separator": true
+    },
+    {
+      "text": "Refresh now",
+      "symbol": "arrow.clockwise",
+      "action": "--refresh-now"
+    },
+    {
+      "separator": true
+    },
+    {
+      "text": "Alerts",
+      "symbol": "bell",
+      "children": [
+        {
+          "text": "≥ R$ 5.80",
+          "action": "--remove-alert",
+          "args": [
+            "above",
+            "5.80"
+          ]
+        },
+        {
+          "text": "≤ R$ 5.60",
+          "action": "--remove-alert",
+          "args": [
+            "below",
+            "5.6"
+          ]
+        },
+        {
+          "text": "Add alert…",
+          "action": "--add-alert"
+        },
+        {
+          "text": "Clear all",
+          "action": "--clear-alerts"
+        },
+        {
+          "text": "Click an alert to remove it",
+          "size": 11
+        }
+      ]
+    },
+    {
+      "text": "Settings",
+      "symbol": "gearshape",
+      "children": [
+        {
+          "text": "Refresh interval",
+          "children": [
+            {
+              "text": "30 s",
+              "action": "--set-interval",
+              "args": [
+                "30s"
+              ]
+            },
+            {
+              "text": "1 min",
+              "action": "--set-interval",
+              "args": [
+                "1m"
+              ]
+            },
+            {
+              "text": "5 min",
+              "action": "--set-interval",
+              "args": [
+                "5m"
+              ],
+              "checked": true
+            },
+            {
+              "text": "15 min",
+              "action": "--set-interval",
+              "args": [
+                "15m"
+              ]
+            },
+            {
+              "text": "30 min",
+              "action": "--set-interval",
+              "args": [
+                "30m"
+              ]
+            }
+          ]
+        },
+        {
+          "text": "Language",
+          "children": [
+            {
+              "text": "English",
+              "action": "--set-lang",
+              "args": [
+                "en"
+              ],
+              "checked": true
+            },
+            {
+              "text": "Português",
+              "action": "--set-lang",
+              "args": [
+                "pt"
+              ]
+            }
+          ]
+        },
+        {
+          "text": "Launch at login",
+          "action": "--launch-at-login"
+        }
+      ]
+    },
+    {
+      "separator": true
+    },
+    {
+      "text": "About",
+      "symbol": "info.circle",
+      "action": "--about"
+    },
+    {
+      "text": "Quit",
+      "action": "--quit"
+    }
+  ],
+  "texts": {
+    "about_close": "Close",
+    "about_version": "Version: %s",
+    "alert_invalid": "Invalid value: \"%s\". Use a number like 5.80.",
+    "alert_no_rate": "No rate to compare with yet.",
+    "alert_prompt": "Notify me when USD/BRL reaches (R$, e.g. 5.80):",
+    "cancel": "Cancel",
+    "check_updates": "Check for updates…",
+    "ok": "OK",
+    "update_accept": "Update",
+    "update_available": "Version %s is available. Install it now?",
+    "update_available_dev": "Version %s is available. The installed development build may contain newer changes. Replace it with the published version?",
+    "update_cancel": "Not now",
+    "update_check_failed": "Could not check for updates. Try again later.",
+    "update_current": "You’re already using the latest version.",
+    "update_incompatible": "Version %s is not available for this Mac.",
+    "update_install_failed": "Could not install the update. Try again later.",
+    "update_installed": "Version %s installed. If Payments Manager is open, quit and reopen it.",
+    "update_unknown": "The installed version cannot be compared with published releases."
+  }
+}

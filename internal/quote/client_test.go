@@ -27,7 +27,7 @@ func TestFetch_ShouldRequestJSON(t *testing.T) {
 		require.Equal(t, http.MethodGet, req.Method)
 		require.Equal(t, feedURL, req.URL.String())
 		require.Equal(t, "application/json", req.Header.Get("Accept"))
-		require.Equal(t, "usdbrl-swiftbar/1.0", req.Header.Get("User-Agent"))
+		require.Equal(t, "payments-manager/1.0", req.Header.Get("User-Agent"))
 		return new(http.Response{
 			StatusCode: http.StatusOK,
 			Body:       io.NopCloser(bytes.NewReader(yahooJSON)),
