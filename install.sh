@@ -2,8 +2,8 @@
 set -euo pipefail
 umask 077
 # scripts/release.sh replaces these assignments when preparing the release installer.
-readonly VERSION='v2.6.3'
-readonly PAYMENTSMANAGER_SHA256='b27ee7c34cf82e2a898bed6fbc26b0d49bd647e0f6429bb90b8886da5dcd9c18'
+readonly VERSION='v3.0.0'
+readonly PAYMENTSMANAGER_SHA256='6d3944a2b006f18b413a154b75c87be99b1edba95aa1f6d024a331be979f6614'
 readonly RELEASE_ARCH='arm64'
 
 readonly REPO='fascari/payments-manager'
