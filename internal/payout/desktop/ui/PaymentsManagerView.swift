@@ -591,8 +591,8 @@ struct PaymentsManagerView: View {
                 .background(RoundedRectangle(cornerRadius: 8).fill(PaymentsManagerChrome.accent.opacity(result == nil ? 0.06 : 0.16)))
             }
             Text(draft.text(
-                "Não entra no total. A VET é temporária e não altera a cotação ou a barra do SwiftBar.",
-                "Excluded from the total. The VET is temporary and does not change the rate or the SwiftBar menu bar."
+                "Não entra no total. A VET é temporária e não altera a cotação ou a barra de menus.",
+                "Excluded from the total. The VET is temporary and does not change the rate or the menu bar."
             ))
             .font(.system(size: 12))
             .foregroundColor(PaymentsManagerChrome.muted)
@@ -719,13 +719,11 @@ func paymentsmanagerError(_ draft: PaymentsManagerModel, _ error: String) -> Str
     case "entry-conflict": return draft.text("Este saque já foi registrado com outro valor. Recarregue antes de tentar de novo.", "This withdrawal was already recorded with different values. Reload before trying again.")
     case "entry-not-found": return draft.text("O saque não está mais neste mês.", "That withdrawal is no longer in this month.")
     case "install-in-progress": return draft.text("A atualização dos saques ainda não terminou. Tente de novo em instantes.", "The withdrawal update is not finished yet. Try again in a moment.")
-    case "version": return draft.text("O Payments Manager e o plugin estão em versões diferentes.", "Payments Manager and the plugin have different versions.")
+    case "version": return draft.text("O Payments Manager e o motor de cálculo estão em versões diferentes.", "Payments Manager and its engine have different versions.")
     case "pending": return draft.text("Conclua as edições antes de trocar de provedor.", "Finish editing before switching providers.")
     case "invalid": return draft.text("Confira o nome e o valor do pagamento.", "Check the payment name and amount.")
     case "privacy-write": return draft.text("Não foi possível salvar a privacidade. Os valores podem continuar visíveis.", "Could not save privacy settings. Amounts may still be visible.")
-    case "privacy-refresh": return draft.text("Não foi possível atualizar a barra. Confira a visibilidade no menu do SwiftBar.", "Could not refresh the menu bar. Check visibility in the SwiftBar menu.")
-    case "privacy-unconfirmed": return draft.text("Confira se o total também foi ocultado na barra do SwiftBar.", "Check that the total is also hidden in the SwiftBar menu bar.")
-    default: return draft.text("Não foi possível acessar o estado do plugin.", "Could not access plugin state.")
+    default: return draft.text("Não foi possível acessar os dados do Payments Manager.", "Could not access the Payments Manager data.")
     }
 }
 

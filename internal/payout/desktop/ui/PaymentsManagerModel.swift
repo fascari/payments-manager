@@ -104,13 +104,6 @@ struct Connection {
     let provider: String
     let config: String
     let cache: String
-    let wrapper: String
-}
-
-private struct Session: Decodable {
-    let provider: String
-    let cache: String
-    let wrapper: String
 }
 
 @MainActor
@@ -128,9 +121,10 @@ final class PaymentsManagerModel: ObservableObject {
     @Published private var snapshot: Snapshot?
     private var connection: Connection?
     private var visibilityWatch: VisibilityWatch?
+    private let layout = AppLayout.current
 
     init() {
-        amountsVisible = showsAmounts(Bundle.main.bundleURL.deletingLastPathComponent().path)
+        amountsVisible = showsAmounts(layout.configDirectory.path)
     }
 
     var currency: String { snapshot?.currency ?? "" }
@@ -156,52 +150,33 @@ final class PaymentsManagerModel: ObservableObject {
     }
 
     func toggleAmounts() {
-        let directory = Bundle.main.bundleURL.deletingLastPathComponent().path
+        let directory = layout.configDirectory.path
         let next = amountsVisible ? amountHidden : amountShown
         guard writeAmounts(directory, next) else {
             error = "privacy-write"
             return
         }
         amountsVisible = next == amountShown
-        guard let wrapper = connection?.wrapper else {
-            error = "privacy-refresh"
-            return
-        }
         error = nil
-        if !refreshMenu(wrapper) {
-            error = "privacy-refresh"
-        } else if next == amountHidden {
-            error = "privacy-unconfirmed"
-        }
+        refreshMenu()
     }
 
     func reloadAmounts() {
-        let shown = showsAmounts(Bundle.main.bundleURL.deletingLastPathComponent().path)
+        let shown = showsAmounts(layout.configDirectory.path)
         if amountsVisible != shown { amountsVisible = shown }
     }
 
-    func select(_ url: URL) {
-        guard url.scheme == "usdbrl-paymentsmanager", url.host == "open" else { return }
-        load()
-    }
-
-    func load() {
+    func load(provider: String) {
         observeAmounts()
-        let config = Bundle.main.bundleURL.deletingLastPathComponent()
-        guard let data = try? Data(contentsOf: config.appendingPathComponent("paymentsmanager-session.json")),
-              let session = try? JSONDecoder().decode(Session.self, from: data) else {
-            error = "state"
-            return
-        }
+        let config = layout.configDirectory
         guard !busy, payments.allSatisfy({ $0.saved != nil && !dirty($0) }) else {
-            if connection?.provider != session.provider {
+            if connection?.provider != provider {
                 error = "pending"
             }
             return
         }
-        connect(Connection(binary: config.appendingPathComponent("bin/usdbrl").path,
-                           provider: session.provider, config: config.path,
-                           cache: session.cache, wrapper: session.wrapper))
+        connect(Connection(binary: layout.engine, provider: provider, config: config.path,
+                           cache: layout.cacheDirectory.path))
     }
 
     func add() -> UUID {
@@ -232,7 +207,7 @@ final class PaymentsManagerModel: ObservableObject {
             guard result.error == nil, let fresh = savedPayment(in: result),
                   let index = payments.firstIndex(where: { $0.id == id }) else { return }
             payments[index] = draft(fresh, id: id)
-            refreshMenu(connection.wrapper)
+            refreshMenu()
         }
     }
 
@@ -246,7 +221,7 @@ final class PaymentsManagerModel: ObservableObject {
             guard result.error == nil else { return }
             removed = row
             payments.removeAll { $0.id == id }
-            refreshMenu(connection.wrapper)
+            refreshMenu()
         }
     }
 
@@ -257,14 +232,14 @@ final class PaymentsManagerModel: ObservableObject {
             guard result.error == nil, let fresh = savedPayment(in: result) else { return }
             payments.append(draft(fresh))
             removed = nil
-            refreshMenu(connection.wrapper)
+            refreshMenu()
         }
     }
 
     func refresh() {
         guard let connection else { return }
         perform(Request(provider: connection.provider, action: .refresh)) { _ in
-            refreshMenu(connection.wrapper)
+            refreshMenu()
         }
     }
 
@@ -305,7 +280,7 @@ final class PaymentsManagerModel: ObservableObject {
         let request = Request(provider: connection.provider, action: .splitPrior, month_token: token,
                               entry: entry, prior_id: prior.id)
         perform(request) { result in
-            if result.error == nil { refreshMenu(connection.wrapper) }
+            if result.error == nil { refreshMenu() }
             done(result.error == nil)
         }
     }
@@ -313,7 +288,7 @@ final class PaymentsManagerModel: ObservableObject {
     func resetMonth(token: String) {
         guard let connection else { return }
         perform(Request(provider: connection.provider, action: .resetMonth, month_token: token)) { result in
-            if result.error == nil { refreshMenu(connection.wrapper) }
+            if result.error == nil { refreshMenu() }
         }
     }
 
@@ -356,7 +331,7 @@ final class PaymentsManagerModel: ObservableObject {
             return
         }
         perform(Request(provider: connection.provider, action: action, month_token: token, entry: entry)) { result in
-            if result.error == nil { refreshMenu(connection.wrapper) }
+            if result.error == nil { refreshMenu() }
             done(result.error == nil)
         }
     }
@@ -369,7 +344,7 @@ final class PaymentsManagerModel: ObservableObject {
     private func observeAmounts() {
         reloadAmounts()
         guard visibilityWatch == nil else { return }
-        let directory = Bundle.main.bundleURL.deletingLastPathComponent().path
+        let directory = layout.configDirectory.path
         visibilityWatch = VisibilityWatch(directory: directory) { [weak self] in
             Task { @MainActor in
                 self?.reloadAmounts()
@@ -488,23 +463,6 @@ private func invoke(_ connection: Connection, _ request: Request) throws -> Snap
     return try decoder.decode(Snapshot.self, from: reply)
 }
 
-@discardableResult
-private func refreshMenu(_ wrapper: String) -> Bool {
-    let original = URL(fileURLWithPath: wrapper)
-    var name = original.lastPathComponent
-    if !FileManager.default.fileExists(atPath: wrapper) {
-        let directory = original.deletingLastPathComponent()
-        let candidates = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
-        let wrappers = candidates.filter {
-            $0.range(of: #"^usdbrl\.[0-9]+[smhd]\.sh$"#, options: .regularExpression) != nil
-        }
-        guard wrappers.count == 1, let current = wrappers.first else { return false }
-        name = current
-    }
-    var url = URLComponents()
-    url.scheme = "swiftbar"
-    url.host = "refreshplugin"
-    url.queryItems = [URLQueryItem(name: "name", value: name)]
-    guard let target = url.url else { return false }
-    return NSWorkspace.shared.open(target)
+private func refreshMenu() {
+    NotificationCenter.default.post(name: .paymentsmanagerMenuRefresh, object: nil)
 }

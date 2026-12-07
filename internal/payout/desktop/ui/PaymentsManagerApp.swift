@@ -8,26 +8,13 @@ extension Notification.Name {
 }
 
 @main
-struct PaymentsManagerApp: App {
-    @NSApplicationDelegateAdaptor(PaymentsManagerLifecycle.self) private var lifecycle
-    @StateObject private var model = PaymentsManagerModel()
-
-    var body: some Scene {
-        WindowGroup("Payments Manager") {
-            PaymentsManagerView(draft: model)
-                .frame(minWidth: 640, idealWidth: 700, minHeight: 480)
-                .background(PaymentsManagerWindowSizing())
-                .task {
-                    lifecycle.model = model
-                    model.load()
-                }
-                .onChange(of: model.windowTitle) { title in
-                    for window in NSApp.windows {
-                        window.title = title
-                    }
-                }
-                .onOpenURL { url in model.select(url) }
-        }
+struct PaymentsManagerMain {
+    @MainActor
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = PaymentsManagerAppDelegate()
+        app.delegate = delegate
+        app.run()
     }
 }
 
@@ -147,13 +134,55 @@ private final class PaymentsManagerWindowSizingView: NSView {
     }
 }
 
+// The window is owned here instead of by a SwiftUI WindowGroup, because a
+// closed WindowGroup window cannot be reopened from code on macOS 12. Closing
+// the window leaves the app and its menu bar item running, and only Quit ends it.
 @MainActor
-final class PaymentsManagerLifecycle: NSObject, NSApplicationDelegate {
-    weak var model: PaymentsManagerModel?
+final class PaymentsManagerAppDelegate: NSObject, NSApplicationDelegate {
+    private let layout = AppLayout.current
+    private let model = PaymentsManagerModel()
+    private var window: NSWindow?
+    private var status: StatusController?
+    private var installer: StagedInstaller?
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        guard let id = Bundle.main.bundleIdentifier else { return }
+        let others = NSRunningApplication.runningApplications(withBundleIdentifier: id)
+            .filter { $0 != NSRunningApplication.current }
+        if let other = others.first {
+            other.activate(options: [.activateIgnoringOtherApps])
+            exit(0)
+        }
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        installMainMenu()
+        NSApp.setActivationPolicy(.regular)
+        try? FileManager.default.removeItem(at: layout.leftoverInstaller)
+        startStatus()
+        if !CommandLine.arguments.contains("--background") {
+            showWindow(provider: nil)
+        }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showWindow(provider: nil)
+        return true
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        showWindow(provider: nil)
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
+    }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard let model else { return .terminateNow }
-        if model.busy { return .terminateCancel }
+        if model.busy {
+            installer = nil
+            return .terminateCancel
+        }
         guard model.hasUnsavedChanges else { return .terminateNow }
         let warning = NSAlert()
         warning.messageText = model.text("Há alterações não salvas", "There are unsaved changes")
@@ -161,6 +190,65 @@ final class PaymentsManagerLifecycle: NSObject, NSApplicationDelegate {
                                              "Go back to finish editing or discard the draft.")
         warning.addButton(withTitle: model.text("Voltar", "Go back"))
         warning.addButton(withTitle: model.text("Descartar", "Discard"))
-        return warning.runModal() == .alertSecondButtonReturn ? .terminateNow : .terminateCancel
+        if warning.runModal() == .alertSecondButtonReturn { return .terminateNow }
+        installer = nil
+        return .terminateCancel
+    }
+
+    // The installer starts only after the quit was allowed, so a cancelled quit
+    // never leaves it waiting for a process that stays alive.
+    func applicationWillTerminate(_ notification: Notification) {
+        guard let staged = installer, staged.isIntact() else { return }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/bash")
+        process.arguments = [staged.path, "--wait-pid", String(getpid())]
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try? process.run()
+    }
+
+    private func startStatus() {
+        let controller = StatusController(
+            engine: AppEngine(binary: layout.engine, environment: layout.engineEnvironment),
+            login: LoginItem.standard(appPath: Bundle.main.bundlePath)
+        )
+        controller.openProvider = { [weak self] id in
+            self?.showWindow(provider: id)
+        }
+        controller.beginUpdate = { [weak self] staged in
+            self?.installer = staged
+            NSApp.terminate(nil)
+        }
+        controller.start()
+        status = controller
+    }
+
+    private func showWindow(provider: String?) {
+        if window == nil {
+            window = makeWindow()
+        }
+        let id = provider.flatMap { $0.isEmpty ? nil : $0 } ?? status?.defaultProvider ?? "higlobe"
+        model.load(provider: id)
+        window?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func makeWindow() -> NSWindow {
+        let content = PaymentsManagerView(draft: model)
+            .frame(minWidth: 640, idealWidth: 700, minHeight: 480)
+            .background(PaymentsManagerWindowSizing())
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 700, height: 720),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.title = "Payments Manager"
+        window.contentView = NSHostingView(rootView: content)
+        window.center()
+        window.setFrameAutosaveName("PaymentsManagerMain")
+        return window
     }
 }
